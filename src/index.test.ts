@@ -122,3 +122,28 @@ test.each([
   );
   expect(alerter!.exitCode).not.toBe(0);
 });
+
+test("finishes the email being sent when it is stopped", async () => {
+  const host = await start({ ALERTER_SECRET: SECRET });
+  const reachedMailgun = Promise.withResolvers<void>();
+  const mailgunResponse = Promise.withResolvers<Response>();
+  mailgun.reload({
+    fetch() {
+      reachedMailgun.resolve();
+      return mailgunResponse.promise;
+    },
+  });
+
+  // Handles a dropped connection here, as it can come before the expect below
+  const status = post(`http://komodo:${SECRET}@${host}/?to=a@example.com`).then(
+    (response) => response.status,
+    () => "connection dropped",
+  );
+  await reachedMailgun.promise;
+  alerter!.kill("SIGTERM");
+  await Bun.sleep(100);
+  mailgunResponse.resolve(Response.json({ message: "Queued." }));
+
+  expect(await status).toBe(200);
+  expect(await alerter!.exited).toBe(0);
+});

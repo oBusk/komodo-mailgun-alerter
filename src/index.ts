@@ -17,7 +17,7 @@ const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
 const checkAuth = createAuthCheck(process.env.ALERTER_SECRET);
 
-Bun.serve({
+const server = Bun.serve({
   port: PORT,
   routes: {
     "/": {
@@ -76,6 +76,13 @@ Bun.serve({
 });
 
 console.log(`komodo-mailgun-alerter listening on port ${PORT}`);
+
+// Without a handler, a container ignores SIGTERM until Docker kills it
+process.on("SIGTERM", async () => {
+  // Waits for the emails being sent
+  await server.stop();
+  process.exit(0);
+});
 
 function parseRecipients(url: string): string[] | null {
   const param = new URL(url).searchParams.get("to");
