@@ -95,6 +95,40 @@ test("sends when the URL has the right secret", async () => {
   expect(mailgunRequests).toEqual(["/v3/mg.example.com/messages"]);
 });
 
+test.each([
+  ["a literal plus", "ops+alerts@example.com", ["ops+alerts@example.com"]],
+  ["an encoded plus", "ops%2Balerts@example.com", ["ops+alerts@example.com"]],
+  [
+    "a name with spaces",
+    "Ops Team <ops+alerts@example.com>",
+    ["Ops Team <ops+alerts@example.com>"],
+  ],
+  [
+    "encoded spaces in the name",
+    "Ops%20Team%20<ops@example.com>",
+    ["Ops Team <ops@example.com>"],
+  ],
+  [
+    "another address next to it",
+    "a+1@example.com,b@example.com",
+    ["a+1@example.com", "b@example.com"],
+  ],
+])("sends to an address with %s", async (_, to, expected) => {
+  let recipients: unknown;
+  mailgun.reload({
+    async fetch(req) {
+      recipients = ((await req.formData()) as FormData).getAll("to");
+      return Response.json({ id: "<1@mg.example.com>", message: "Queued." });
+    },
+  });
+  const host = await start({ ALERTER_SECRET: SECRET });
+
+  const response = await post(`http://komodo:${SECRET}@${host}/?to=${to}`);
+
+  expect(response.status).toBe(200);
+  expect(recipients).toEqual(expected);
+});
+
 test("sends nothing when the secret is missing or wrong", async () => {
   const host = await start({ ALERTER_SECRET: SECRET });
 
