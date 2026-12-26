@@ -72,10 +72,10 @@ const sampleAlerts: { label: string; alert: Alert; komodoUrl?: string }[] = [
     },
   },
   {
-    label: "Container State Change (Warning)",
+    label: "Container State Change",
     alert: {
       ts: Date.now(),
-      resolved: false,
+      resolved: true,
       level: L.Warning,
       target: { type: "Deployment", id: "dep-1" },
       data: {
@@ -92,11 +92,11 @@ const sampleAlerts: { label: string; alert: Alert; komodoUrl?: string }[] = [
     komodoUrl: "https://komodo.example.com",
   },
   {
-    label: "Stack State Change (OK)",
+    label: "Stack State Change",
     alert: {
       ts: Date.now(),
       resolved: true,
-      level: L.Ok,
+      level: L.Warning,
       target: { type: "Stack", id: "stk-1" },
       data: {
         type: "StackStateChange",
@@ -201,6 +201,26 @@ const sampleAlerts: { label: string; alert: Alert; komodoUrl?: string }[] = [
       ts: Date.now(),
       resolved: false,
       level: L.Critical,
+      target: { type: "Server", id: "srv-4" },
+      data: {
+        type: "ServerUnreachable",
+        data: {
+          id: "4",
+          name: "worker-03",
+          region: "us-east-1",
+          err: { error: "connection timed out after 30s", trace: [] },
+        },
+      },
+    },
+    komodoUrl: "https://komodo.example.com",
+  },
+  {
+    label: "Server Unreachable, resolved",
+    alert: {
+      ts: Date.now() - 6.5 * 60 * 60 * 1000,
+      resolved: true,
+      resolved_ts: Date.now(),
+      level: L.Ok,
       target: { type: "Server", id: "srv-4" },
       data: {
         type: "ServerUnreachable",
