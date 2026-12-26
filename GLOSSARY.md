@@ -13,7 +13,7 @@ This service. An **Alerter** in Komodo points at it.
 _Avoid_: Alerter, bridge
 
 **Alert**:
-A message from Komodo about one of its resources. It is either about a condition that opens and resolves, or a one-off event such as a **State change**.
+A message from Komodo, usually about one of its resources. It is either about a condition that opens and resolves, or a one-off event such as a **State change**.
 _Avoid_: Notification
 
 **State change**:
