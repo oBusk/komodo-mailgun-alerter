@@ -374,6 +374,63 @@ describe("Custom", () => {
   });
 });
 
+describe("Custom subject", () => {
+  function subject(message: string) {
+    return formatAlert(
+      makeAlert({ data: { type: "Custom", data: { message } } }),
+    ).subject;
+  }
+
+  test("is the message", () => {
+    expect(subject("Backup failed on db-01")).toBe(
+      "[WARNING] Backup failed on db-01",
+    );
+  });
+
+  test("is only the first line of a longer message", () => {
+    expect(subject("\nBackup failed\nDisk is full")).toBe(
+      "[WARNING] Backup failed",
+    );
+  });
+
+  test("falls back to a label without a message", () => {
+    expect(subject("  ")).toBe("[WARNING] Alert");
+  });
+});
+
+describe("alert type that isn't supported yet", () => {
+  test("is named as Komodo names it, with its data", () => {
+    const { subject, text, html } = formatAlert(
+      makeAlert({
+        level: "CRITICAL" as Types.SeverityLevel,
+        data: {
+          type: "ServerGpu",
+          data: { id: "1", name: "web-01", percentage: 99 },
+        } as never,
+      }),
+    );
+    expect(subject).toBe("[CRITICAL] ServerGpu - web-01");
+    expect(text).toContain('"percentage": 99');
+    expect(html).not.toContain("undefined");
+  });
+
+  test("is sent when its data isn't an object", () => {
+    const { subject, text } = formatAlert(
+      makeAlert({ data: { type: "SomethingNew", data: "details" } as never }),
+    );
+    expect(subject).toBe("[WARNING] SomethingNew");
+    expect(text).toContain("details");
+  });
+
+  test("is sent without data too", () => {
+    const { subject, text } = formatAlert(
+      makeAlert({ data: { type: "SomethingNew" } as never }),
+    );
+    expect(subject).toBe("[WARNING] SomethingNew");
+    expect(text).toContain("No alert data");
+  });
+});
+
 describe("Test alert", () => {
   test("formats test alert", () => {
     const result = formatAlert(
@@ -515,6 +572,17 @@ describe("komodoUrl", () => {
     expect(result.text).toContain(
       "https://komodo.example.com/resource-syncs/rs-1",
     );
+  });
+
+  test("links to the updates page without a resource", () => {
+    const { text } = formatAlert(
+      makeAlert({
+        target: { type: "System", id: "" },
+        data: { type: "Custom", data: { message: "Hello" } },
+      }),
+      { komodoUrl: "https://komodo.example.com" },
+    );
+    expect(text).toEndWith("\nhttps://komodo.example.com/updates");
   });
 
   test("omits link when komodoUrl not set", () => {

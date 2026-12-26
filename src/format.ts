@@ -24,7 +24,7 @@ export function formatAlert(
   const resourceType = alert.target.type;
 
   const resourceUrl = options.komodoUrl
-    ? `${options.komodoUrl.replace(/\/+$/, "")}/${resourcePath(alert.target.type)}/${alert.target.id}`
+    ? `${options.komodoUrl.replace(/\/+$/, "")}/${resourcePath(alert.target)}`
     : undefined;
 
   const status = alertStatus(alert);
@@ -54,8 +54,14 @@ export function formatAlert(
 
 function formatSubject(alert: Alert): string {
   const status = alertStatus(alert);
-  const content = formatSubjectContent(alert);
+  const content = customSubject(alert.data) ?? formatSubjectContent(alert);
   return status ? `[${status.label}] ${content}` : content;
+}
+
+/** The first line of a custom alert's message. */
+function customSubject(data: AlertData): string | undefined {
+  if (data.type !== "Custom") return undefined;
+  return data.data.message.trim().split("\n")[0]?.trim() || undefined;
 }
 
 const resolvableAlertTypes = new Set<AlertData["type"]>([
@@ -92,14 +98,20 @@ function alertStatus(alert: Alert): AlertStatus | undefined {
 }
 
 function formatSubjectContent(alert: Alert): string {
-  const label = alertTypeLabels[alert.data.type];
+  // Komodo can add types before they are supported here
+  const label = alertTypeLabels[alert.data.type] ?? alert.data.type;
   const name = extractName(alert.data);
   if (name) return `${label} - ${name}`;
   return label;
 }
 
 function extractName(data: AlertData): string | undefined {
-  if ("data" in data && data.data && "name" in data.data) {
+  if (
+    "data" in data &&
+    data.data &&
+    typeof data.data === "object" &&
+    "name" in data.data
+  ) {
     return data.data.name;
   }
   return undefined;
@@ -251,13 +263,18 @@ function formatData(data: AlertData): string {
     case "None":
       return "No alert data";
     default:
-      return JSON.stringify((data satisfies never as AlertData).data, null, 2);
+      return (
+        JSON.stringify((data satisfies never as AlertData).data, null, 2) ??
+        "No alert data"
+      );
   }
 }
 
-function resourcePath(type: Types.ResourceTarget["type"]): string {
-  if (type === "ResourceSync") return "resource-syncs";
-  return `${type.toLowerCase()}s`;
+function resourcePath({ type, id }: Types.ResourceTarget): string {
+  // Not a resource, so it has no page. Komodo links to the updates instead.
+  if (type === "System") return "updates";
+  if (type === "ResourceSync") return `resource-syncs/${id}`;
+  return `${type.toLowerCase()}s/${id}`;
 }
 
 function formatTimestamp(ts: number): string {
