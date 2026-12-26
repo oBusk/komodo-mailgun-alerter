@@ -121,7 +121,7 @@ test.each([
       return Response.json({ id: "<1@mg.example.com>", message: "Queued." });
     },
   });
-  const host = await start({ ALERTER_SECRET: SECRET });
+  const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 
   const response = await post(`http://komodo:${SECRET}@${host}/?to=${to}`);
 
@@ -159,7 +159,7 @@ describe("when the email can't be sent", () => {
   ])(
     "answers a %d from Mailgun with %d and the reason",
     async (mailgunStatus, status, message) => {
-      const host = await start({ ALERTER_SECRET: SECRET });
+      const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
       mailgun.reload({
         fetch: () => Response.json({ message }, { status: mailgunStatus }),
       });
@@ -181,7 +181,7 @@ describe("when the email can't be sent", () => {
     ["another API", '{"ok":true}'],
     ["an API that answers null", "null"],
   ])("answers 422 when the Mailgun URL is %s", async (_, page) => {
-    const host = await start({ ALERTER_SECRET: SECRET });
+    const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
     mailgun.reload({ fetch: () => new Response(page) });
 
     const response = await post(
@@ -194,7 +194,7 @@ describe("when the email can't be sent", () => {
 
   test("answers 422 when the Mailgun URL has no scheme", async () => {
     const host = await start({
-      ALERTER_SECRET: SECRET,
+      MAILGUN_ALERTER_SECRET: SECRET,
       MAILGUN_URL: "api.eu.mailgun.net",
     });
 
@@ -208,7 +208,7 @@ describe("when the email can't be sent", () => {
 
   test("answers 422 when the API key can't be sent in a header", async () => {
     const host = await start({
-      ALERTER_SECRET: SECRET,
+      MAILGUN_ALERTER_SECRET: SECRET,
       // Ends with a zero-width space, which is easy to paste by mistake
       MAILGUN_API_KEY: "key-secret\u200b",
     });
@@ -225,7 +225,7 @@ describe("when the email can't be sent", () => {
   });
 
   test("answers 502 when Mailgun is unreachable", async () => {
-    const host = await start({ ALERTER_SECRET: SECRET });
+    const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
     await mailgun.stop(true);
 
     const response = await post(
@@ -241,7 +241,7 @@ describe("when the email can't be sent", () => {
     ["not an alert", { hello: "world" }],
     ["without a timestamp", { ...alert, ts: undefined }],
   ])("answers 400 when the body is %s", async (_, body) => {
-    const host = await start({ ALERTER_SECRET: SECRET });
+    const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 
     const response = await post(
       `http://komodo:${SECRET}@${host}/?to=a@example.com`,
@@ -265,7 +265,7 @@ test.each([
 });
 
 test("finishes the email being sent when it is stopped", async () => {
-  const host = await start({ ALERTER_SECRET: SECRET });
+  const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
   const reachedMailgun = Promise.withResolvers<void>();
   const mailgunResponse = Promise.withResolvers<Response>();
   mailgun.reload({
