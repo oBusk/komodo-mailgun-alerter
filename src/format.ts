@@ -58,10 +58,15 @@ function formatSubject(alert: Alert): string {
   return status ? `[${status.label}] ${content}` : content;
 }
 
-/** The first line of a custom alert's message. */
+const maxCustomSubjectLength = 150;
+
+/** The first line of a custom alert's message, shortened if it is very long. */
 function customSubject(data: AlertData): string | undefined {
   if (data.type !== "Custom") return undefined;
-  return data.data.message.trim().split("\n")[0]?.trim() || undefined;
+  const line = data.data.message.trim().split("\n")[0]?.trim();
+  if (!line) return undefined;
+  if (line.length <= maxCustomSubjectLength) return line;
+  return `${line.slice(0, maxCustomSubjectLength - 1)}…`;
 }
 
 const resolvableAlertTypes = new Set<AlertData["type"]>([

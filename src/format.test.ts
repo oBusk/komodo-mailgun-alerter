@@ -393,6 +393,11 @@ describe("Custom subject", () => {
     );
   });
 
+  test("is shortened when the message is very long", () => {
+    const result = subject("x".repeat(2000));
+    expect(result).toBe(`[WARNING] ${"x".repeat(149)}…`);
+  });
+
   test("falls back to a label without a message", () => {
     expect(subject("  ")).toBe("[WARNING] Alert");
   });
