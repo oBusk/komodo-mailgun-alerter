@@ -84,7 +84,12 @@ export interface AlertStatus {
 
 /** Komodo also marks one-off alerts as resolved, which doesn't count here. */
 function isResolved(alert: Alert): boolean {
-  return alert.resolved && resolvableAlertTypes.has(alert.data.type);
+  if (!alert.resolved) return false;
+  if (alert.data.type in alertTypeLabels) {
+    return resolvableAlertTypes.has(alert.data.type);
+  }
+  // A type that isn't supported yet. One-off alerts have two equal times.
+  return !!alert.resolved_ts && alert.resolved_ts !== alert.ts;
 }
 
 function alertStatus(alert: Alert): AlertStatus | undefined {

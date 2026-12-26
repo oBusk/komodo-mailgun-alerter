@@ -671,6 +671,34 @@ describe("resolved alert", () => {
   });
 });
 
+describe("alert type that isn't supported yet", () => {
+  const ts = Date.UTC(2026, 11, 26, 3, 0);
+  function format(resolved_ts: number) {
+    return formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        ts,
+        resolved_ts,
+        data: { type: "ServerGpu", data: { name: "web-01" } } as never,
+      }),
+    );
+  }
+
+  test("is resolved when that happened after it opened", () => {
+    const { subject, text } = format(Date.UTC(2026, 11, 26, 9, 30));
+    expect(subject).toStartWith("[RESOLVED] ");
+    expect(text).toContain("Resolved: 2026-12-26 09:30 UTC");
+  });
+
+  // Komodo sends one-off alerts as resolved from the start
+  test("isn't resolved when both times are the same", () => {
+    const { subject, text } = format(ts);
+    expect(subject).not.toContain("RESOLVED");
+    expect(text).toContain("Time: 2026-12-26 03:00 UTC");
+  });
+});
+
 describe("alert that isn't resolved", () => {
   test("shows one time", () => {
     const { text } = formatAlert(
