@@ -18,6 +18,7 @@ const message = {
 };
 
 let received: ReceivedRequest[];
+// Responses follow https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages
 let respond: () => Response;
 let server: Bun.Server<undefined>;
 
@@ -115,7 +116,7 @@ describe("failing to send", () => {
   });
 
   test("rejects with the status and a plain-text response body", async () => {
-    // Mailgun answers a bad API key with a non-JSON body.
+    // Mailgun documents no JSON body for a 401, unlike its other errors.
     respond = () => new Response("Forbidden", { status: 401 });
 
     await expect(client().send(message)).rejects.toThrow(
