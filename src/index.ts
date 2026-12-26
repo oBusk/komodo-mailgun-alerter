@@ -1,4 +1,5 @@
 import type { Types } from "komodo_client";
+import { createAuthCheck } from "./auth.ts";
 import { formatAlert } from "./format.ts";
 import { createMailgunClient } from "./mailgun.ts";
 
@@ -15,12 +16,23 @@ const mailgunClient = createMailgunClient({
 const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
 
+const ALERTER_SECRET = process.env.ALERTER_SECRET;
+const checkAuth = createAuthCheck(ALERTER_SECRET);
+if (ALERTER_SECRET === undefined) {
+  console.warn(
+    "Warning: ALERTER_SECRET is not set, so POST / is unauthenticated. Anyone who can reach this port can send email.",
+  );
+}
+
 Bun.serve({
   port: PORT,
   routes: {
     "/": {
       GET: () => Response.json({ status: "ok" }),
       POST: async (req) => {
+        const unauthorized = checkAuth(req);
+        if (unauthorized) return unauthorized;
+
         const to = parseRecipients(req.url);
         if (!to) {
           return Response.json(
