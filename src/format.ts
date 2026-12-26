@@ -133,6 +133,16 @@ const alertTypeLabels: Record<AlertData["type"], string> = {
   None: "Alert",
 };
 
+// Komodo ignores the server when a swarm is also set
+function formatLocation(d: {
+  server_name?: string;
+  swarm_name?: string;
+}): string {
+  if (d.swarm_name) return ` on swarm ${d.swarm_name}`;
+  if (d.server_name) return ` on ${d.server_name}`;
+  return "";
+}
+
 function formatData(data: AlertData): string {
   switch (data.type) {
     case "ServerCpu": {
@@ -175,38 +185,22 @@ function formatData(data: AlertData): string {
     }
     case "ContainerStateChange": {
       const d = data.data;
-      const on = d.server_name
-        ? ` on ${d.server_name}`
-        : d.swarm_name
-          ? ` on swarm ${d.swarm_name}`
-          : "";
+      const on = formatLocation(d);
       return `Container ${d.name} changed state: ${d.from} → ${d.to}${on}`;
     }
     case "StackStateChange": {
       const d = data.data;
-      const on = d.server_name
-        ? ` on ${d.server_name}`
-        : d.swarm_name
-          ? ` on swarm ${d.swarm_name}`
-          : "";
+      const on = formatLocation(d);
       return `Stack ${d.name} changed state: ${d.from} → ${d.to}${on}`;
     }
     case "ContainerUnhealthy": {
       const d = data.data;
-      const on = d.server_name
-        ? ` on ${d.server_name}`
-        : d.swarm_name
-          ? ` on swarm ${d.swarm_name}`
-          : "";
+      const on = formatLocation(d);
       return `Container ${d.name} is unhealthy${on}`;
     }
     case "StackUnhealthy": {
       const d = data.data;
-      const on = d.server_name
-        ? ` on ${d.server_name}`
-        : d.swarm_name
-          ? ` on swarm ${d.swarm_name}`
-          : "";
+      const on = formatLocation(d);
       const services = d.services.length
         ? `\nUnhealthy services: ${d.services.join(", ")}`
         : "";
@@ -214,22 +208,22 @@ function formatData(data: AlertData): string {
     }
     case "DeploymentImageUpdateAvailable": {
       const d = data.data;
-      const on = d.server_name ? ` on ${d.server_name}` : "";
+      const on = formatLocation(d);
       return `New image available for deployment ${d.name}${on}: ${d.image}`;
     }
     case "DeploymentAutoUpdated": {
       const d = data.data;
-      const on = d.server_name ? ` on ${d.server_name}` : "";
+      const on = formatLocation(d);
       return `Deployment ${d.name}${on} auto-updated to: ${d.image}`;
     }
     case "StackImageUpdateAvailable": {
       const d = data.data;
-      const on = d.server_name ? ` on ${d.server_name}` : "";
+      const on = formatLocation(d);
       return `New image available for stack ${d.name}${on}, service ${d.service}: ${d.image}`;
     }
     case "StackAutoUpdated": {
       const d = data.data;
-      const on = d.server_name ? ` on ${d.server_name}` : "";
+      const on = formatLocation(d);
       return `Stack ${d.name}${on} auto-updated images:\n${d.images.join("\n")}`;
     }
     case "BuildFailed": {

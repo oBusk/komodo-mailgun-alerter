@@ -270,6 +270,65 @@ describe("StackUnhealthy", () => {
   });
 });
 
+describe("alert location", () => {
+  const base = { id: "1", name: "app" };
+  const state = { from: "running" as never, to: "exited" as never };
+  const cases: ((where: {
+    server_name?: string;
+    swarm_name?: string;
+  }) => Alert["data"])[] = [
+    (w) => ({
+      type: "ContainerStateChange",
+      data: { ...base, ...state, ...w },
+    }),
+    (w) => ({ type: "StackStateChange", data: { ...base, ...state, ...w } }),
+    (w) => ({ type: "ContainerUnhealthy", data: { ...base, ...w } }),
+    (w) => ({ type: "StackUnhealthy", data: { ...base, services: [], ...w } }),
+    (w) => ({
+      type: "DeploymentImageUpdateAvailable",
+      data: { ...base, image: "nginx", ...w },
+    }),
+    (w) => ({
+      type: "DeploymentAutoUpdated",
+      data: { ...base, image: "nginx", ...w },
+    }),
+    (w) => ({
+      type: "StackImageUpdateAvailable",
+      data: { ...base, service: "web", image: "nginx", ...w },
+    }),
+    (w) => ({
+      type: "StackAutoUpdated",
+      data: { ...base, images: ["nginx"], ...w },
+    }),
+  ];
+
+  for (const data of cases) {
+    const { type } = data({});
+
+    test(`${type} names the swarm over the server`, () => {
+      const { text } = formatAlert(
+        makeAlert({
+          data: data({ server_name: "old-host", swarm_name: "prod" }),
+        }),
+      );
+      expect(text).toContain(" on swarm prod");
+      expect(text).not.toContain("old-host");
+    });
+
+    test(`${type} names the server without a swarm`, () => {
+      const { text } = formatAlert(
+        makeAlert({ data: data({ server_name: "web-01" }) }),
+      );
+      expect(text).toContain(" on web-01");
+    });
+
+    test(`${type} omits the location when unknown`, () => {
+      const { text } = formatAlert(makeAlert({ data: data({}) }));
+      expect(text).not.toContain(" on ");
+    });
+  }
+});
+
 describe("BuildFailed", () => {
   test("includes name and version", () => {
     const result = formatAlert(
