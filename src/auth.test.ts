@@ -14,7 +14,7 @@ function request(authorization?: string): Request {
   });
 }
 
-describe("with a secret", () => {
+describe("checking a request", () => {
   const check = createAuthCheck(SECRET);
 
   test.each([
@@ -48,13 +48,11 @@ describe("with a secret", () => {
   });
 });
 
-test("accepts every request without a secret", () => {
-  const check = createAuthCheck(undefined);
-
-  expect(check(request())).toBeNull();
-  expect(check(request(basic("komodo:anything")))).toBeNull();
-});
-
-test.each(["", "   ", "\t\n"])("refuses the blank secret %j", (secret) => {
-  expect(() => createAuthCheck(secret)).toThrow("ALERTER_SECRET");
-});
+test.each([[undefined], [""], ["   "], ["\t\n"]])(
+  "refuses the missing or blank secret %j",
+  (secret) => {
+    expect(() => createAuthCheck(secret)).toThrow(
+      /ALERTER_SECRET.*openssl rand -hex 32/,
+    );
+  },
+);

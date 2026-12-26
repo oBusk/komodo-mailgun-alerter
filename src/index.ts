@@ -15,14 +15,7 @@ const mailgunClient = createMailgunClient({
 
 const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
-
-const ALERTER_SECRET = process.env.ALERTER_SECRET;
-const checkAuth = createAuthCheck(ALERTER_SECRET);
-if (ALERTER_SECRET === undefined) {
-  console.warn(
-    "Warning: ALERTER_SECRET is not set, so POST / is unauthenticated. Anyone who can reach this port can send email.",
-  );
-}
+const checkAuth = createAuthCheck(process.env.ALERTER_SECRET);
 
 Bun.serve({
   port: PORT,

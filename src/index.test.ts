@@ -55,7 +55,7 @@ function spawnAlerter(port: number, env: Record<string, string>) {
 }
 
 /** Starts the alerter and returns its host once it accepts requests. */
-async function start(env: Record<string, string> = {}): Promise<string> {
+async function start(env: Record<string, string>): Promise<string> {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port!;
   await probe.stop(true);
@@ -93,16 +93,17 @@ test("sends when the URL has the right secret", async () => {
 
   expect(response.status).toBe(200);
   expect(mailgunRequests).toEqual(["/v3/mg.example.com/messages"]);
-  expect(await stopAndReadLogs()).not.toContain("unauthenticated");
 });
 
 test("sends nothing when the secret is missing or wrong", async () => {
   const host = await start({ ALERTER_SECRET: SECRET });
 
+  const health = await fetch(`http://${host}/`);
   // Without "to", which would be a 400 if it was read before the secret
   const missing = await post(`http://${host}/`);
   const wrong = await post(`http://komodo:nope@${host}/?to=a@example.com`);
 
+  expect(health.status).toBe(200);
   expect(missing.status).toBe(401);
   expect(wrong.status).toBe(401);
   expect(mailgunRequests).toEqual([]);
@@ -111,19 +112,13 @@ test("sends nothing when the secret is missing or wrong", async () => {
   expect(logs).not.toContain("nope");
 });
 
-test("sends with a warning at startup when no secret is set", async () => {
-  const host = await start();
-
-  const response = await post(`http://${host}/?to=a@example.com`);
-
-  expect(response.status).toBe(200);
-  expect(mailgunRequests).toHaveLength(1);
-  expect(await stopAndReadLogs()).toContain("POST / is unauthenticated");
-});
-
-test("refuses to start when the secret is empty", async () => {
-  await expect(start({ ALERTER_SECRET: "" })).rejects.toThrow(
-    "ALERTER_SECRET is set but empty",
+test.each([
+  ["unset", {}],
+  ["empty", { ALERTER_SECRET: "" }],
+  ["blank", { ALERTER_SECRET: "  " }],
+])("refuses to start when the secret is %s", async (_, env) => {
+  await expect(start(env)).rejects.toThrow(
+    "Missing required environment variable: ALERTER_SECRET",
   );
   expect(alerter!.exitCode).not.toBe(0);
 });
