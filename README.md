@@ -68,7 +68,7 @@ http://komodo:[[ALERTER_SECRET]]@<host>:8080/?to=recipient@example.com&komodo_ur
 
 ### Resource Sync
 
-Create the `ALERTER_SECRET` variable in Komodo, as a secret, rather than in the sync file. The sync would overwrite its value with the one in the file.
+Create `MAILGUN_API_KEY` and `ALERTER_SECRET` in Komodo first, as secret variables, and keep them out of the sync file. If your sync has `include_variables` on, it also manages variables: it overwrites their values with those in the file and, with `delete` or `managed` on, deletes the ones the file doesn't have.
 
 ```toml
 [[stack]]
@@ -77,7 +77,6 @@ name = "mailgun-alerter"
 repo = "https://github.com/oBusk/komodo-mailgun-alerter"
 file_paths = ["compose.yaml"]
 environment = """
-# Recommended to use Komodo variables for secrets
   MAILGUN_API_KEY = [[MAILGUN_API_KEY]]
   MAILGUN_DOMAIN = mg.example.com
   MAILGUN_FROM = Komodo Alerts <alerts@mg.example.com>
@@ -85,11 +84,6 @@ environment = """
   KOMODO_URL = https://komodo.example.com
   ALERTER_SECRET = [[ALERTER_SECRET]]
 """
-
-[[variable]]
-name = "MAILGUN_API_KEY"
-value = "your-mailgun-api-key"
-is_secret = true
 
 [[alerter]]
 name = "Mailgun"
