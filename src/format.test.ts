@@ -184,6 +184,92 @@ describe("StackStateChange", () => {
   });
 });
 
+describe("ServerDockerUnavailable", () => {
+  test("shows server, region and error", () => {
+    const result = formatAlert(
+      makeAlert({
+        level: "CRITICAL" as Types.SeverityLevel,
+        data: {
+          type: "ServerDockerUnavailable",
+          data: {
+            id: "1",
+            name: "web-01",
+            region: "eu-north-1",
+            err: { error: "daemon not running", trace: [] },
+          },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[CRITICAL] Docker Unavailable - web-01");
+    expect(result.text).toContain(
+      "Docker is unavailable on server web-01 (eu-north-1)\nError: daemon not running",
+    );
+  });
+});
+
+describe("ContainerUnhealthy", () => {
+  test("shows container and server", () => {
+    const result = formatAlert(
+      makeAlert({
+        data: {
+          type: "ContainerUnhealthy",
+          data: { id: "1", name: "nginx", server_name: "web-01" },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[WARNING] Container Unhealthy - nginx");
+    expect(result.text).toContain("Container nginx is unhealthy on web-01");
+  });
+
+  test("uses [RESOLVED] when resolved", () => {
+    const result = formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        data: { type: "ContainerUnhealthy", data: { id: "1", name: "nginx" } },
+      }),
+    );
+    expect(result.subject).toBe("[RESOLVED] Container Unhealthy - nginx");
+  });
+});
+
+describe("StackUnhealthy", () => {
+  test("lists unhealthy services", () => {
+    const result = formatAlert(
+      makeAlert({
+        data: {
+          type: "StackUnhealthy",
+          data: {
+            id: "1",
+            name: "monitoring",
+            swarm_name: "prod",
+            services: ["grafana", "loki"],
+          },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[WARNING] Stack Unhealthy - monitoring");
+    expect(result.text).toContain(
+      "Stack monitoring is unhealthy on swarm prod\nUnhealthy services: grafana, loki",
+    );
+  });
+
+  test("omits services line when empty", () => {
+    const result = formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        data: {
+          type: "StackUnhealthy",
+          data: { id: "1", name: "monitoring", services: [] },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[RESOLVED] Stack Unhealthy - monitoring");
+    expect(result.text).not.toContain("Unhealthy services");
+  });
+});
+
 describe("BuildFailed", () => {
   test("includes name and version", () => {
     const result = formatAlert(

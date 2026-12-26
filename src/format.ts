@@ -64,6 +64,9 @@ const resolvableAlertTypes = new Set<AlertData["type"]>([
   "ServerDisk",
   "SwarmUnhealthy",
   "ServerUnreachable",
+  "ServerDockerUnavailable",
+  "ContainerUnhealthy",
+  "StackUnhealthy",
 ]);
 
 export interface AlertStatus {
@@ -107,10 +110,13 @@ const alertTypeLabels: Record<AlertData["type"], string> = {
   ServerMem: "Memory Usage",
   ServerDisk: "Disk Usage",
   ServerUnreachable: "Server Unreachable",
+  ServerDockerUnavailable: "Docker Unavailable",
   ServerVersionMismatch: "Version Mismatch",
   SwarmUnhealthy: "Swarm Unhealthy",
   ContainerStateChange: "Container State Change",
+  ContainerUnhealthy: "Container Unhealthy",
   StackStateChange: "Stack State Change",
+  StackUnhealthy: "Stack Unhealthy",
   DeploymentImageUpdateAvailable: "Image Update Available",
   DeploymentAutoUpdated: "Deployment Auto-Updated",
   StackImageUpdateAvailable: "Image Update Available",
@@ -152,6 +158,12 @@ function formatData(data: AlertData): string {
       const err = d.err ? `\nError: ${d.err.error}` : "";
       return `Server ${d.name}${region} is unreachable${err}`;
     }
+    case "ServerDockerUnavailable": {
+      const d = data.data;
+      const region = d.region ? ` (${d.region})` : "";
+      const err = d.err ? `\nError: ${d.err.error}` : "";
+      return `Docker is unavailable on server ${d.name}${region}${err}`;
+    }
     case "ServerVersionMismatch": {
       const d = data.data;
       return `Server ${d.name} version mismatch: server=${d.server_version}, core=${d.core_version}`;
@@ -178,6 +190,27 @@ function formatData(data: AlertData): string {
           ? ` on swarm ${d.swarm_name}`
           : "";
       return `Stack ${d.name} changed state: ${d.from} → ${d.to}${on}`;
+    }
+    case "ContainerUnhealthy": {
+      const d = data.data;
+      const on = d.server_name
+        ? ` on ${d.server_name}`
+        : d.swarm_name
+          ? ` on swarm ${d.swarm_name}`
+          : "";
+      return `Container ${d.name} is unhealthy${on}`;
+    }
+    case "StackUnhealthy": {
+      const d = data.data;
+      const on = d.server_name
+        ? ` on ${d.server_name}`
+        : d.swarm_name
+          ? ` on swarm ${d.swarm_name}`
+          : "";
+      const services = d.services.length
+        ? `\nUnhealthy services: ${d.services.join(", ")}`
+        : "";
+      return `Stack ${d.name} is unhealthy${on}${services}`;
     }
     case "DeploymentImageUpdateAvailable": {
       const d = data.data;

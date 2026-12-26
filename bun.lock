@@ -6,7 +6,7 @@
       "name": "komodo-mailgun-alerter",
       "dependencies": {
         "@kitajs/html": "^4.2.13",
-        "komodo_client": "^2.3.2",
+        "komodo_client": "^2.4.0",
         "mailgun.js": "^14.1.2",
       },
       "devDependencies": {
@@ -95,7 +95,7 @@
 
     "jwt-decode": ["jwt-decode@4.0.0", "", {}, "sha512-+KJGIyHgkGuIq3IEBNftfhW/LfWhXUIY6OmyVWjliu5KH1y0fw7VQ8YndE2O4qZdMSd9SqbnC8GOcZEy0Om7sA=="],
 
-    "komodo_client": ["komodo_client@2.3.2", "", { "dependencies": { "mogh_auth_client": "^1.7.1" } }, "sha512-t/RQdFvIjphu+Sj7TA25Q6bj+y6ULpPHE/WD4TcBDf82KkVmYCJbX9EkTJaisakSeG/PUvLmu1pg2aAeP4N9PQ=="],
+    "komodo_client": ["komodo_client@2.4.0", "", { "dependencies": { "mogh_auth_client": "^12.1.0" } }, "sha512-gBnDGW2ftncwWi18Gl52e8P2CFlRHNxiq/N9tVsofzsciR83L6+zBt11cbLHnPIx0ILOv057Ckde1FYEH+ccvQ=="],
 
     "lefthook": ["lefthook@2.1.14", "", { "optionalDependencies": { "lefthook-darwin-arm64": "2.1.14", "lefthook-darwin-x64": "2.1.14", "lefthook-freebsd-arm64": "2.1.14", "lefthook-freebsd-x64": "2.1.14", "lefthook-linux-arm64": "2.1.14", "lefthook-linux-x64": "2.1.14", "lefthook-openbsd-arm64": "2.1.14", "lefthook-openbsd-x64": "2.1.14", "lefthook-windows-arm64": "2.1.14", "lefthook-windows-x64": "2.1.14" }, "bin": { "lefthook": "bin/index.js" } }, "sha512-Y9TL1dmpRlIdSp73SJ6bb+xAZ4s2SinGTK3pgC9PRWMSjMr2iOfowPGnlSOfAo5fu6S5rdiItsQDxeLEWCGk4g=="],
 
@@ -127,7 +127,7 @@
 
     "mime-types": ["mime-types@2.1.35", "", { "dependencies": { "mime-db": "1.52.0" } }, "sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw=="],
 
-    "mogh_auth_client": ["mogh_auth_client@1.7.1", "", { "dependencies": { "jwt-decode": "^4.0.0" } }, "sha512-IWT7ET5QmqNGqrGgNy4oyF4LMb1TeLXQhDw6AXzd5S/WfWC9JJx7xjnIdJFqXpl3zoZ+va773RrPB5ufGPkVVQ=="],
+    "mogh_auth_client": ["mogh_auth_client@12.1.0", "", { "dependencies": { "jwt-decode": "^4.0.0" } }, "sha512-GolV249mx7YASpVxmAEyjvbOS6TruHqfVlzPexzyrD14310RlsDUDymL+WL9hbmgABVGS6KwHPLgfHST3KTxBQ=="],
 
     "ms": ["ms@2.1.3", "", {}, "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="],
 
