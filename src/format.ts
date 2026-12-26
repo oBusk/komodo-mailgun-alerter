@@ -19,8 +19,6 @@ export function formatAlert(
   options: FormatOptions = {},
 ): FormattedAlert {
   const subject = formatSubject(alert);
-  const body = formatData(alert.data);
-  const timestamp = formatTimestamp(alert.ts);
   const resourceType = alert.target.type;
 
   const resourceUrl = options.komodoUrl
@@ -28,13 +26,16 @@ export function formatAlert(
     : undefined;
 
   const status = alertStatus(alert);
+  const resolved = isResolved(alert);
+  const body = formatData(alert.data, resolved);
+  const times = formatTimes(alert, resolved);
 
   const text = [
     ...(status ? [status.label, ""] : []),
     body,
     "",
     `Resource: ${resourceType} (${alert.target.id})`,
-    `Time: ${timestamp}`,
+    ...times.map(({ label, time }) => `${label}: ${time}`),
     ...(resourceUrl ? ["", resourceUrl] : []),
   ].join("\n");
 
@@ -45,7 +46,7 @@ export function formatAlert(
       header: formatSubjectContent(alert),
       body,
       resourceType,
-      timestamp,
+      times,
       resourceUrl,
     });
 
@@ -65,8 +66,15 @@ const resolvableAlertTypes = new Set<AlertData["type"]>([
   "SwarmUnhealthy",
   "ServerUnreachable",
   "ServerDockerUnavailable",
+  "ServerVersionMismatch",
   "ContainerUnhealthy",
   "StackUnhealthy",
+]);
+
+// Komodo sends these as a warning whatever the states are, also when recovering
+const stateChangeTypes = new Set<AlertData["type"]>([
+  "ContainerStateChange",
+  "StackStateChange",
 ]);
 
 export interface AlertStatus {
@@ -74,8 +82,19 @@ export interface AlertStatus {
   color: string;
 }
 
+/** Komodo also marks one-off alerts as resolved, which doesn't count here. */
+function isResolved(alert: Alert): boolean {
+  if (!alert.resolved) return false;
+  if (alert.data.type in alertTypeLabels) {
+    return resolvableAlertTypes.has(alert.data.type);
+  }
+  // A type that isn't supported yet. One-off alerts have two equal times.
+  return !!alert.resolved_ts && alert.resolved_ts !== alert.ts;
+}
+
 function alertStatus(alert: Alert): AlertStatus | undefined {
-  if (alert.resolved && resolvableAlertTypes.has(alert.data.type)) {
+  if (stateChangeTypes.has(alert.data.type)) return undefined;
+  if (isResolved(alert)) {
     return { label: "RESOLVED", color: "#16a34a" };
   }
   if (alert.level === "CRITICAL") {
@@ -143,7 +162,15 @@ function formatLocation(d: {
   return "";
 }
 
-function formatData(data: AlertData): string {
+function formatError(err?: Types._Serror): string {
+  return err ? `\nError: ${[err.error, ...err.trace].join(": ")}` : "";
+}
+
+/**
+ * When resolved, the data is still from when the alert opened. Only ServerCpu,
+ * ServerMem and ServerDisk normally have the current usage instead.
+ */
+function formatData(data: AlertData, resolved: boolean): string {
   switch (data.type) {
     case "ServerCpu": {
       const d = data.data;
@@ -165,22 +192,28 @@ function formatData(data: AlertData): string {
     case "ServerUnreachable": {
       const d = data.data;
       const region = d.region ? ` (${d.region})` : "";
-      const err = d.err ? `\nError: ${d.err.error}` : "";
+      const err = formatError(d.err);
+      if (resolved) return `Server ${d.name}${region} is reachable again`;
       return `Server ${d.name}${region} is unreachable${err}`;
     }
     case "ServerDockerUnavailable": {
       const d = data.data;
       const region = d.region ? ` (${d.region})` : "";
-      const err = d.err ? `\nError: ${d.err.error}` : "";
+      const err = formatError(d.err);
+      if (resolved)
+        return `Docker is available again on server ${d.name}${region}`;
       return `Docker is unavailable on server ${d.name}${region}${err}`;
     }
     case "ServerVersionMismatch": {
       const d = data.data;
+      if (resolved)
+        return `Server ${d.name} now has the same version as Komodo Core`;
       return `Server ${d.name} version mismatch: server=${d.server_version}, core=${d.core_version}`;
     }
     case "SwarmUnhealthy": {
       const d = data.data;
-      const err = d.err ? `\nError: ${d.err.error}` : "";
+      const err = formatError(d.err);
+      if (resolved) return `Swarm ${d.name} is healthy again`;
       return `Swarm ${d.name} is unhealthy${err}`;
     }
     case "ContainerStateChange": {
@@ -196,11 +229,13 @@ function formatData(data: AlertData): string {
     case "ContainerUnhealthy": {
       const d = data.data;
       const on = formatLocation(d);
+      if (resolved) return `Container ${d.name} is healthy again${on}`;
       return `Container ${d.name} is unhealthy${on}`;
     }
     case "StackUnhealthy": {
       const d = data.data;
       const on = formatLocation(d);
+      if (resolved) return `Stack ${d.name} is healthy again${on}`;
       const services = d.services.length
         ? `\nUnhealthy services: ${d.services.join(", ")}`
         : "";
@@ -258,6 +293,22 @@ function formatData(data: AlertData): string {
 function resourcePath(type: Types.ResourceTarget["type"]): string {
   if (type === "ResourceSync") return "resource-syncs";
   return `${type.toLowerCase()}s`;
+}
+
+export interface AlertTime {
+  label: "Time" | "Opened" | "Resolved";
+  time: string;
+}
+
+function formatTimes(alert: Alert, resolved: boolean): AlertTime[] {
+  if (!resolved) return [{ label: "Time", time: formatTimestamp(alert.ts) }];
+  const times: AlertTime[] = [
+    { label: "Opened", time: formatTimestamp(alert.ts) },
+  ];
+  if (alert.resolved_ts) {
+    times.push({ label: "Resolved", time: formatTimestamp(alert.resolved_ts) });
+  }
+  return times;
 }
 
 function formatTimestamp(ts: number): string {

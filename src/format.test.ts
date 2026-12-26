@@ -41,10 +41,10 @@ describe("subject", () => {
     expect(result.subject).toBe("[RESOLVED] CPU Usage - web-01");
   });
 
-  test("resolved non-threshold alert has no prefix", () => {
+  test("state change has no prefix, although Komodo sends it as a warning", () => {
     const result = formatAlert(
       makeAlert({
-        level: "OK" as Types.SeverityLevel,
+        level: "WARNING" as Types.SeverityLevel,
         resolved: true,
         data: {
           type: "StackStateChange",
@@ -424,10 +424,10 @@ describe("HTML output", () => {
     expect(result.html).toContain("RESOLVED");
   });
 
-  test("renders no banner for resolved non-threshold alert", () => {
+  test("renders no banner for a state change", () => {
     const result = formatAlert(
       makeAlert({
-        level: "OK" as Types.SeverityLevel,
+        level: "WARNING" as Types.SeverityLevel,
         resolved: true,
         data: {
           type: "StackStateChange",
@@ -442,6 +442,7 @@ describe("HTML output", () => {
     );
     expect(result.html).not.toContain("#16a34a");
     expect(result.html).not.toContain("RESOLVED");
+    expect(result.html).not.toContain("WARNING");
   });
 
   test("renders no banner for OK level alert", () => {
@@ -569,7 +570,7 @@ describe("text body status line", () => {
   test("starts with the body when there is no status", () => {
     const result = formatAlert(
       makeAlert({
-        level: "OK" as Types.SeverityLevel,
+        level: "WARNING" as Types.SeverityLevel,
         resolved: true,
         data: {
           type: "StackStateChange",
@@ -584,6 +585,149 @@ describe("text body status line", () => {
     );
     expect(result.text.split("\n")[0]).toBe(
       "Stack cross-seed changed state: restarting → running",
+    );
+  });
+});
+
+describe("resolved alert", () => {
+  const server = { id: "1", name: "web-01" };
+  const err = { error: "Failed to connect", trace: ["connection refused"] };
+
+  // Komodo sends the data from when the alert opened, with level OK
+  function resolved(data: Alert["data"]) {
+    return formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        ts: Date.UTC(2026, 11, 26, 3, 0),
+        resolved_ts: Date.UTC(2026, 11, 26, 9, 30),
+        data,
+      }),
+    );
+  }
+
+  test.each<[string, Alert["data"], string]>([
+    [
+      "a server",
+      { type: "ServerUnreachable", data: { ...server, region: "eu", err } },
+      "Server web-01 (eu) is reachable again",
+    ],
+    [
+      "Docker",
+      { type: "ServerDockerUnavailable", data: { ...server, err } },
+      "Docker is available again on server web-01",
+    ],
+    [
+      "a version mismatch",
+      {
+        type: "ServerVersionMismatch",
+        data: { ...server, server_version: "2.3.0", core_version: "2.4.0" },
+      },
+      "Server web-01 now has the same version as Komodo Core",
+    ],
+    [
+      "a swarm",
+      { type: "SwarmUnhealthy", data: { id: "1", name: "prod", err } },
+      "Swarm prod is healthy again",
+    ],
+    [
+      "a container",
+      {
+        type: "ContainerUnhealthy",
+        data: { id: "1", name: "nginx", server_name: "web-01" },
+      },
+      "Container nginx is healthy again on web-01",
+    ],
+    [
+      "a stack",
+      {
+        type: "StackUnhealthy",
+        data: {
+          id: "1",
+          name: "monitoring",
+          server_name: "web-01",
+          services: ["grafana"],
+        },
+      },
+      "Stack monitoring is healthy again on web-01",
+    ],
+  ])("says that %s has recovered", (_, data, body) => {
+    const { subject, text } = resolved(data);
+    expect(subject).toStartWith("[RESOLVED] ");
+    expect(text).toStartWith(`RESOLVED\n\n${body}\n\nResource:`);
+  });
+
+  test("shows when it opened and when it was resolved", () => {
+    const { text, html } = resolved({
+      type: "ServerUnreachable",
+      data: server,
+    });
+    expect(text).toContain(
+      "Opened: 2026-12-26 03:00 UTC\nResolved: 2026-12-26 09:30 UTC",
+    );
+    expect(text).not.toContain("Time:");
+    expect(html).toContain("2026-12-26 03:00 UTC");
+    expect(html).toContain("2026-12-26 09:30 UTC");
+  });
+});
+
+describe("alert type that isn't supported yet", () => {
+  const ts = Date.UTC(2026, 11, 26, 3, 0);
+  function format(resolved_ts: number) {
+    return formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        ts,
+        resolved_ts,
+        data: { type: "ServerGpu", data: { name: "web-01" } } as never,
+      }),
+    );
+  }
+
+  test("is resolved when that happened after it opened", () => {
+    const { subject, text } = format(Date.UTC(2026, 11, 26, 9, 30));
+    expect(subject).toStartWith("[RESOLVED] ");
+    expect(text).toContain("Resolved: 2026-12-26 09:30 UTC");
+  });
+
+  // Komodo sends one-off alerts as resolved from the start
+  test("isn't resolved when both times are the same", () => {
+    const { subject, text } = format(ts);
+    expect(subject).not.toContain("RESOLVED");
+    expect(text).toContain("Time: 2026-12-26 03:00 UTC");
+  });
+});
+
+describe("alert that isn't resolved", () => {
+  test("shows one time", () => {
+    const { text } = formatAlert(
+      makeAlert({
+        data: { type: "ServerUnreachable", data: { id: "1", name: "web-01" } },
+      }),
+    );
+    expect(text).toContain("Time: 2024-09-05 00:00 UTC");
+    expect(text).not.toContain("Opened:");
+  });
+
+  test("shows the error with its causes", () => {
+    const { text } = formatAlert(
+      makeAlert({
+        data: {
+          type: "ServerUnreachable",
+          data: {
+            id: "1",
+            name: "web-01",
+            err: {
+              error: "Failed to connect",
+              trace: ["tcp connect error", "connection refused"],
+            },
+          },
+        },
+      }),
+    );
+    expect(text).toContain(
+      "Error: Failed to connect: tcp connect error: connection refused",
     );
   });
 });
