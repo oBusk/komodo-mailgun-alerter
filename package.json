@@ -5,21 +5,21 @@
   "license": "MIT",
   "module": "src/index.ts",
   "type": "module",
-  "packageManager": "bun@1.4.1",
+  "packageManager": "bun@1.5.0",
   "devEngines": {
     "runtime": {
       "name": "bun",
-      "version": "1.4.1",
+      "version": "1.5.0",
       "onFail": "download"
     },
     "packageManager": {
       "name": "bun",
-      "version": "1.4.1",
+      "version": "1.5.0",
       "onFail": "download"
     }
   },
   "engines": {
-    "bun": "1.4.1"
+    "bun": "1.5.0"
   },
   "scripts": {
     "dev": "bun --watch src/index.ts",
@@ -33,14 +33,14 @@
   },
   "devDependencies": {
     "@kitajs/ts-html-plugin": "^4.1.4",
-    "@types/bun": "1.4.1",
-    "lefthook": "^2.1.14",
-    "prettier": "^3.9.7",
+    "@types/bun": "1.5.0",
+    "lefthook": "^2.3.3",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3"
   },
   "dependencies": {
     "@kitajs/html": "^4.2.13",
-    "komodo_client": "^2.3.2",
-    "mailgun.js": "^14.0.1"
+    "komodo_client": "^2.4.0",
+    "mailgun.js": "^14.1.2"
   }
 }

@@ -184,6 +184,151 @@ describe("StackStateChange", () => {
   });
 });
 
+describe("ServerDockerUnavailable", () => {
+  test("shows server, region and error", () => {
+    const result = formatAlert(
+      makeAlert({
+        level: "CRITICAL" as Types.SeverityLevel,
+        data: {
+          type: "ServerDockerUnavailable",
+          data: {
+            id: "1",
+            name: "web-01",
+            region: "eu-north-1",
+            err: { error: "daemon not running", trace: [] },
+          },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[CRITICAL] Docker Unavailable - web-01");
+    expect(result.text).toContain(
+      "Docker is unavailable on server web-01 (eu-north-1)\nError: daemon not running",
+    );
+  });
+});
+
+describe("ContainerUnhealthy", () => {
+  test("shows container and server", () => {
+    const result = formatAlert(
+      makeAlert({
+        data: {
+          type: "ContainerUnhealthy",
+          data: { id: "1", name: "nginx", server_name: "web-01" },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[WARNING] Container Unhealthy - nginx");
+    expect(result.text).toContain("Container nginx is unhealthy on web-01");
+  });
+
+  test("uses [RESOLVED] when resolved", () => {
+    const result = formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        data: { type: "ContainerUnhealthy", data: { id: "1", name: "nginx" } },
+      }),
+    );
+    expect(result.subject).toBe("[RESOLVED] Container Unhealthy - nginx");
+  });
+});
+
+describe("StackUnhealthy", () => {
+  test("lists unhealthy services", () => {
+    const result = formatAlert(
+      makeAlert({
+        data: {
+          type: "StackUnhealthy",
+          data: {
+            id: "1",
+            name: "monitoring",
+            swarm_name: "prod",
+            services: ["grafana", "loki"],
+          },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[WARNING] Stack Unhealthy - monitoring");
+    expect(result.text).toContain(
+      "Stack monitoring is unhealthy on swarm prod\nUnhealthy services: grafana, loki",
+    );
+  });
+
+  test("omits services line when empty", () => {
+    const result = formatAlert(
+      makeAlert({
+        level: "OK" as Types.SeverityLevel,
+        resolved: true,
+        data: {
+          type: "StackUnhealthy",
+          data: { id: "1", name: "monitoring", services: [] },
+        },
+      }),
+    );
+    expect(result.subject).toBe("[RESOLVED] Stack Unhealthy - monitoring");
+    expect(result.text).not.toContain("Unhealthy services");
+  });
+});
+
+describe("alert location", () => {
+  const base = { id: "1", name: "app" };
+  const state = { from: "running" as never, to: "exited" as never };
+  const cases: ((where: {
+    server_name?: string;
+    swarm_name?: string;
+  }) => Alert["data"])[] = [
+    (w) => ({
+      type: "ContainerStateChange",
+      data: { ...base, ...state, ...w },
+    }),
+    (w) => ({ type: "StackStateChange", data: { ...base, ...state, ...w } }),
+    (w) => ({ type: "ContainerUnhealthy", data: { ...base, ...w } }),
+    (w) => ({ type: "StackUnhealthy", data: { ...base, services: [], ...w } }),
+    (w) => ({
+      type: "DeploymentImageUpdateAvailable",
+      data: { ...base, image: "nginx", ...w },
+    }),
+    (w) => ({
+      type: "DeploymentAutoUpdated",
+      data: { ...base, image: "nginx", ...w },
+    }),
+    (w) => ({
+      type: "StackImageUpdateAvailable",
+      data: { ...base, service: "web", image: "nginx", ...w },
+    }),
+    (w) => ({
+      type: "StackAutoUpdated",
+      data: { ...base, images: ["nginx"], ...w },
+    }),
+  ];
+
+  for (const data of cases) {
+    const { type } = data({});
+
+    test(`${type} names the swarm over the server`, () => {
+      const { text } = formatAlert(
+        makeAlert({
+          data: data({ server_name: "old-host", swarm_name: "prod" }),
+        }),
+      );
+      expect(text).toContain(" on swarm prod");
+      expect(text).not.toContain("old-host");
+    });
+
+    test(`${type} names the server without a swarm`, () => {
+      const { text } = formatAlert(
+        makeAlert({ data: data({ server_name: "web-01" }) }),
+      );
+      expect(text).toContain(" on web-01");
+    });
+
+    test(`${type} omits the location when unknown`, () => {
+      const { text } = formatAlert(makeAlert({ data: data({}) }));
+      expect(text).not.toContain(" on ");
+    });
+  }
+});
+
 describe("BuildFailed", () => {
   test("includes name and version", () => {
     const result = formatAlert(
