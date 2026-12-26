@@ -142,7 +142,9 @@ test("finishes the email being sent when it is stopped", async () => {
   await reachedMailgun.promise;
   alerter!.kill("SIGTERM");
   await Bun.sleep(100);
-  mailgunResponse.resolve(Response.json({ message: "Queued." }));
+  mailgunResponse.resolve(
+    Response.json({ id: "<1@mg.example.com>", message: "Queued." }),
+  );
 
   expect(await status).toBe(200);
   expect(await alerter!.exited).toBe(0);
