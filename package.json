@@ -41,6 +41,6 @@
   "dependencies": {
     "@kitajs/html": "^4.2.13",
     "komodo_client": "^2.3.2",
-    "mailgun.js": "^14.0.1"
+    "mailgun.js": "^14.1.2"
   }
 }
