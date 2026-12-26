@@ -54,7 +54,7 @@ function spawnAlerter(port: number, env: Record<string, string>) {
   );
 }
 
-/** Starts the alerter and returns its host once it accepts requests. */
+/** Starts the Mailgun alerter and returns its host once it accepts requests. */
 async function start(env: Record<string, string>): Promise<string> {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port!;
@@ -70,7 +70,7 @@ async function start(env: Record<string, string>): Promise<string> {
   throw new Error(await new Response(alerter.stderr).text());
 }
 
-/** Stops the alerter and returns everything it logged. */
+/** Stops the Mailgun alerter and returns everything it logged. */
 async function stopAndReadLogs(): Promise<string> {
   alerter!.kill();
   const [stdout, stderr] = await Promise.all([

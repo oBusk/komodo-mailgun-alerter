@@ -14,7 +14,7 @@ export function createAuthCheck(
       "Missing required environment variable: MAILGUN_ALERTER_SECRET. Generate a value with: openssl rand -hex 32",
     );
   }
-  // Komodo leaves unknown variables as they are, in the alerter URL too, so
+  // Komodo leaves unknown variables as they are, in the Alerter URL too, so
   // this would otherwise work with a secret that anyone can guess
   if (/^\[\[.*\]\]$/.test(secret.trim())) {
     throw new Error(
