@@ -27,7 +27,7 @@ const errorStatus: Record<MailgunErrorReason, number> = {
 
 const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
-const checkAuth = createAuthCheck(process.env.ALERTER_SECRET);
+const checkAuth = createAuthCheck(process.env.MAILGUN_ALERTER_SECRET);
 
 const server = Bun.serve({
   port: PORT,

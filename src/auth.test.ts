@@ -52,16 +52,16 @@ test.each([[undefined], [""], ["   "], ["\t\n"]])(
   "refuses the missing or blank secret %j",
   (secret) => {
     expect(() => createAuthCheck(secret)).toThrow(
-      /ALERTER_SECRET.*openssl rand -hex 32/,
+      /MAILGUN_ALERTER_SECRET.*openssl rand -hex 32/,
     );
   },
 );
 
-test.each(["[[ALERTER_SECRET]]", " [[OTHER_NAME]] "])(
+test.each(["[[MAILGUN_ALERTER_SECRET]]", " [[OTHER_NAME]] "])(
   "refuses the unresolved Komodo variable %j",
   (secret) => {
     expect(() => createAuthCheck(secret)).toThrow(
-      "ALERTER_SECRET is an unresolved Komodo variable",
+      "MAILGUN_ALERTER_SECRET is an unresolved Komodo variable",
     );
   },
 );
