@@ -67,6 +67,12 @@ Multiple recipients can be comma-separated:
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=alice@example.com,bob@example.com
 ```
 
+Names and `+` addresses work as they are:
+
+```
+http://komodo:[[ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=Ops Team <ops+alerts@example.com>
+```
+
 You can also override the Komodo host url
 
 ```

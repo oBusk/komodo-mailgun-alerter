@@ -1,7 +1,11 @@
 import type { Types } from "komodo_client";
 import { createAuthCheck } from "./auth.ts";
-import { formatAlert } from "./format.ts";
-import { createMailgunClient } from "./mailgun.ts";
+import { type FormattedAlert, formatAlert } from "./format.ts";
+import {
+  createMailgunClient,
+  MailgunError,
+  type MailgunErrorReason,
+} from "./mailgun.ts";
 
 const MAILGUN_API_KEY = requireEnv("MAILGUN_API_KEY");
 const MAILGUN_DOMAIN = requireEnv("MAILGUN_DOMAIN");
@@ -13,11 +17,19 @@ const mailgunClient = createMailgunClient({
   url: process.env.MAILGUN_URL,
 });
 
+// Komodo sends an alert again after a 429 or 5xx, and only then
+const errorStatus: Record<MailgunErrorReason, number> = {
+  // Not Mailgun's own status, as a 401 would look like a wrong secret
+  rejected: 422,
+  "rate-limited": 429,
+  unavailable: 502,
+};
+
 const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
 const checkAuth = createAuthCheck(process.env.MAILGUN_ALERTER_SECRET);
 
-Bun.serve({
+const server = Bun.serve({
   port: PORT,
   routes: {
     "/": {
@@ -44,21 +56,25 @@ Bun.serve({
         const komodoUrl =
           new URL(req.url).searchParams.get("komodo_url") || KOMODO_URL;
 
-        const { subject, text, html } = formatAlert(alert, { komodoUrl });
+        let email: FormattedAlert;
+        try {
+          email = formatAlert(alert, { komodoUrl });
+        } catch (err) {
+          console.error("Could not read the alert:", err);
+          return Response.json(
+            { error: "The body is not a Komodo alert" },
+            { status: 400 },
+          );
+        }
 
         try {
-          await mailgunClient.send({
-            from: MAILGUN_FROM,
-            to,
-            subject,
-            text,
-            html,
-          });
+          await mailgunClient.send({ from: MAILGUN_FROM, to, ...email });
         } catch (err) {
+          if (!(err instanceof MailgunError)) throw err;
           console.error("Mailgun send failed:", err);
           return Response.json(
-            { error: "Failed to send email" },
-            { status: 500 },
+            { error: `Failed to send email: ${err.message}` },
+            { status: errorStatus[err.reason] },
           );
         }
 
@@ -77,8 +93,18 @@ Bun.serve({
 
 console.log(`komodo-mailgun-alerter listening on port ${PORT}`);
 
+// Without a handler, a container ignores SIGTERM until Docker kills it
+process.on("SIGTERM", async () => {
+  // Waits for the emails being sent
+  await server.stop();
+  process.exit(0);
+});
+
 function parseRecipients(url: string): string[] | null {
-  const param = new URL(url).searchParams.get("to");
+  // A "+" in a query string normally means a space, but in an email address it
+  // is far more likely to be a plus
+  const query = new URL(url).search.replaceAll("+", "%2B");
+  const param = new URLSearchParams(query).get("to");
   if (!param) return null;
   const recipients = param
     .split(",")

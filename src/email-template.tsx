@@ -1,11 +1,11 @@
-import type { AlertStatus } from "./format.ts";
+import type { AlertStatus, AlertTime } from "./format.ts";
 
 interface EmailTemplateProps {
   status?: AlertStatus;
   header: string;
   body: string;
   resourceType: string;
-  timestamp: string;
+  times: AlertTime[];
   resourceUrl?: string;
 }
 
@@ -14,7 +14,7 @@ export function EmailTemplate({
   header,
   body,
   resourceType,
-  timestamp,
+  times,
   resourceUrl,
 }: EmailTemplateProps): string {
   return (
@@ -55,10 +55,14 @@ export function EmailTemplate({
                 <td style={{ paddingRight: "8px" }}>Resource</td>
                 <td safe>{resourceType}</td>
               </tr>
-              <tr>
-                <td style={{ paddingRight: "8px" }}>Time</td>
-                <td safe>{timestamp}</td>
-              </tr>
+              {times.map(({ label, time }) => (
+                <tr>
+                  <td safe style={{ paddingRight: "8px" }}>
+                    {label}
+                  </td>
+                  <td safe>{time}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
           {resourceUrl ? (
