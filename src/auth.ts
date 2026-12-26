@@ -3,7 +3,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 /**
  * Creates a check for HTTP Basic auth, with the secret as password and any
  * username. The check returns the 401 response to send, or `null` if the
- * request may proceed. Throws if the secret is missing or blank.
+ * request may proceed. Throws if the secret is missing, blank or an unresolved
+ * Komodo variable.
  */
 export function createAuthCheck(
   secret: string | undefined,
@@ -11,6 +12,13 @@ export function createAuthCheck(
   if (!secret?.trim()) {
     throw new Error(
       "Missing required environment variable: ALERTER_SECRET. Generate a value with: openssl rand -hex 32",
+    );
+  }
+  // Komodo leaves unknown variables as they are, in the alerter URL too, so
+  // this would otherwise work with a secret that anyone can guess
+  if (/^\[\[.*\]\]$/.test(secret.trim())) {
+    throw new Error(
+      "ALERTER_SECRET is an unresolved Komodo variable. Check that the variable exists in Komodo and that its name is spelled correctly.",
     );
   }
 

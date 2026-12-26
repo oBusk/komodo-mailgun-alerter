@@ -56,3 +56,21 @@ test.each([[undefined], [""], ["   "], ["\t\n"]])(
     );
   },
 );
+
+test.each(["[[ALERTER_SECRET]]", " [[OTHER_NAME]] "])(
+  "refuses the unresolved Komodo variable %j",
+  (secret) => {
+    expect(() => createAuthCheck(secret)).toThrow(
+      "ALERTER_SECRET is an unresolved Komodo variable",
+    );
+  },
+);
+
+test.each(["12345", "[[partly", "a[[b]]c"])(
+  "allows the secret %j",
+  (secret) => {
+    const check = createAuthCheck(secret);
+
+    expect(check(request(basic(`komodo:${secret}`)))).toBeNull();
+  },
+);
