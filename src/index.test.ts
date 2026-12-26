@@ -113,7 +113,7 @@ test.each([
   mailgun.reload({
     async fetch(req) {
       recipients = ((await req.formData()) as FormData).getAll("to");
-      return Response.json({ message: "Queued." });
+      return Response.json({ id: "<1@mg.example.com>", message: "Queued." });
     },
   });
   const host = await start({ ALERTER_SECRET: SECRET });
