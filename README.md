@@ -1,6 +1,8 @@
 # komodo-mailgun-alerter
 
-A [Komodo](https://komo.do/) custom alerter that forwards alerts as emails via [Mailgun](https://www.mailgun.com/).
+Emails alerts from [Komodo](https://komo.do/) via [Mailgun](https://www.mailgun.com/). An Alerter in Komodo sends its alerts to this service, the Mailgun alerter.
+
+Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have breaking changes. Use a tag like `:0.4` rather than `:latest`, and read the [release notes](https://github.com/oBusk/komodo-mailgun-alerter/releases) before you change it.
 
 ## Environment Variables
 
@@ -16,14 +18,14 @@ A [Komodo](https://komo.do/) custom alerter that forwards alerts as emails via [
 
 ## Setup
 
-### 1. Deploy the alerter
+### 1. Deploy the Mailgun alerter
 
 Create a Komodo **Stack** with this compose file:
 
 ```yaml
 services:
   komodo-mailgun-alerter:
-    image: ghcr.io/obusk/komodo-mailgun-alerter:latest
+    image: ghcr.io/obusk/komodo-mailgun-alerter:0.4
     restart: unless-stopped
     env_file:
       - .env
@@ -36,9 +38,9 @@ networks:
     external: true
 ```
 
-This puts the alerter on Komodo Core's Docker network, so that only containers on that network can reach it. Replace `<komodo-network>` with the name of that network, which depends on your setup; find it with `docker network ls`.
+This puts the Mailgun alerter on Komodo Core's Docker network, so that only containers on that network can reach it. Replace `<komodo-network>` with the name of that network, which depends on your setup; find it with `docker network ls`.
 
-If the alerter runs on a different machine than Komodo Core, see [Different machines](#different-machines).
+If the Mailgun alerter runs on a different machine than Komodo Core, see [Different machines](#different-machines).
 
 Add your environment variables in the Stack's **Environment** section:
 
@@ -51,7 +53,7 @@ ALERTER_SECRET=[[ALERTER_SECRET]]
 KOMODO_URL=https://komodo.example.com
 ```
 
-### 2. Create the alerter in Komodo
+### 2. Create the Alerter in Komodo
 
 Create a new **Alerter** resource with endpoint type **Custom** and set the URL to the alerter's address, with `ALERTER_SECRET` as the password:
 
@@ -73,6 +75,8 @@ You can also override the Komodo host url
 http://komodo:[[ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com&komodo_url=https://komodo.example.com
 ```
 
+Then turn on **Enabled**. Komodo creates Alerters disabled, and the test alert is sent even when the Alerter is disabled, so a working test doesn't mean that real alerts are sent.
+
 ### Resource Sync
 
 Create `MAILGUN_API_KEY` and `ALERTER_SECRET` in Komodo first, as secret variables, and keep them out of the sync file. If your sync has `include_variables` on, it also manages variables: it overwrites their values with those in the file and, with `delete` or `managed` on, deletes the ones the file doesn't have.
@@ -84,7 +88,7 @@ name = "mailgun-alerter"
 file_contents = """
 services:
   komodo-mailgun-alerter:
-    image: ghcr.io/obusk/komodo-mailgun-alerter:latest
+    image: ghcr.io/obusk/komodo-mailgun-alerter:0.4
     restart: unless-stopped
     env_file:
       - .env
@@ -100,7 +104,7 @@ environment = """
   MAILGUN_API_KEY = [[MAILGUN_API_KEY]]
   MAILGUN_DOMAIN = mg.example.com
   MAILGUN_FROM = Komodo Alerts <alerts@mg.example.com>
-  MAILGUN_URL = https://api.eu.mailgun.net
+  # MAILGUN_URL = https://api.eu.mailgun.net
   KOMODO_URL = https://komodo.example.com
   ALERTER_SECRET = [[ALERTER_SECRET]]
 """
@@ -108,6 +112,7 @@ environment = """
 [[alerter]]
 name = "Mailgun"
 [alerter.config]
+enabled = true # default: false
 [alerter.config.endpoint]
 type = "Custom"
 [alerter.config.endpoint.params]
@@ -122,7 +127,7 @@ Generate it with `openssl rand -hex 32`; hex needs no escaping in the URL. In Ko
 
 ### Different machines
 
-If the alerter doesn't share a Docker network with Komodo Core, remove both `networks:` sections from the compose file and publish the port instead. Over plain HTTP, the secret can be read in transit, so use one of:
+If the Mailgun alerter doesn't share a Docker network with Komodo Core, remove both `networks:` sections from the compose file and publish the port instead. Over plain HTTP, the secret can be read in transit, so use one of:
 
 - A private network such as Tailscale or WireGuard, with the port published only on that address:
 
