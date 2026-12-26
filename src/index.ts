@@ -1,4 +1,5 @@
 import type { Types } from "komodo_client";
+import { createAuthCheck } from "./auth.ts";
 import { formatAlert } from "./format.ts";
 import { createMailgunClient } from "./mailgun.ts";
 
@@ -14,6 +15,7 @@ const mailgunClient = createMailgunClient({
 
 const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
+const checkAuth = createAuthCheck(process.env.ALERTER_SECRET);
 
 Bun.serve({
   port: PORT,
@@ -21,6 +23,9 @@ Bun.serve({
     "/": {
       GET: () => Response.json({ status: "ok" }),
       POST: async (req) => {
+        const unauthorized = checkAuth(req);
+        if (unauthorized) return unauthorized;
+
         const to = parseRecipients(req.url);
         if (!to) {
           return Response.json(
