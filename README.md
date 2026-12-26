@@ -68,6 +68,8 @@ http://komodo:[[ALERTER_SECRET]]@<host>:8080/?to=recipient@example.com&komodo_ur
 
 ### Resource Sync
 
+Create the `ALERTER_SECRET` variable in Komodo, as a secret, rather than in the sync file. The sync would overwrite its value with the one in the file.
+
 ```toml
 [[stack]]
 name = "mailgun-alerter"
@@ -87,11 +89,6 @@ environment = """
 [[variable]]
 name = "MAILGUN_API_KEY"
 value = "your-mailgun-api-key"
-is_secret = true
-
-[[variable]]
-name = "ALERTER_SECRET"
-value = "" # generate with: openssl rand -hex 32
 is_secret = true
 
 [[alerter]]
