@@ -78,7 +78,10 @@ Bun.serve({
 console.log(`komodo-mailgun-alerter listening on port ${PORT}`);
 
 function parseRecipients(url: string): string[] | null {
-  const param = new URL(url).searchParams.get("to");
+  // A "+" in a query string normally means a space, but in an email address it
+  // is far more likely to be a plus
+  const query = new URL(url).search.replaceAll("+", "%2B");
+  const param = new URLSearchParams(query).get("to");
   if (!param) return null;
   const recipients = param
     .split(",")
