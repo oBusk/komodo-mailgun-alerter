@@ -99,6 +99,11 @@ test.each([
   ["a literal plus", "ops+alerts@example.com", ["ops+alerts@example.com"]],
   ["an encoded plus", "ops%2Balerts@example.com", ["ops+alerts@example.com"]],
   [
+    "a name with spaces",
+    "Ops Team <ops+alerts@example.com>",
+    ["Ops Team <ops+alerts@example.com>"],
+  ],
+  [
     "encoded spaces in the name",
     "Ops%20Team%20<ops@example.com>",
     ["Ops Team <ops@example.com>"],
