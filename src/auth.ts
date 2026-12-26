@@ -11,14 +11,14 @@ export function createAuthCheck(
 ): (req: Request) => Response | null {
   if (!secret?.trim()) {
     throw new Error(
-      "Missing required environment variable: ALERTER_SECRET. Generate a value with: openssl rand -hex 32",
+      "Missing required environment variable: MAILGUN_ALERTER_SECRET. Generate a value with: openssl rand -hex 32",
     );
   }
   // Komodo leaves unknown variables as they are, in the alerter URL too, so
   // this would otherwise work with a secret that anyone can guess
   if (/^\[\[.*\]\]$/.test(secret.trim())) {
     throw new Error(
-      "ALERTER_SECRET is an unresolved Komodo variable. Check that the variable exists in Komodo and that its name is spelled correctly.",
+      "MAILGUN_ALERTER_SECRET is an unresolved Komodo variable. Check that the variable exists in Komodo and that its name is spelled correctly.",
     );
   }
 

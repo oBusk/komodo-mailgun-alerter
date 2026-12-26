@@ -4,15 +4,15 @@ A [Komodo](https://komo.do/) custom alerter that forwards alerts as emails via [
 
 ## Environment Variables
 
-| Variable          | Required | Description                                                                                                  |
-| :---------------- | :------- | :----------------------------------------------------------------------------------------------------------- |
-| `MAILGUN_API_KEY` | Yes      | Your Mailgun API key                                                                                         |
-| `MAILGUN_DOMAIN`  | Yes      | Your Mailgun sending domain (e.g. `mg.example.com`)                                                          |
-| `MAILGUN_FROM`    | Yes      | Sender address (e.g. `Komodo Alerts <alerts@mg.example.com>`)                                                |
-| `ALERTER_SECRET`  | Yes      | Secret that Komodo sends in the alerter URL. Generate with `openssl rand -hex 32`, see [Security](#security) |
-| `MAILGUN_URL`     | No       | Mailgun API base URL. Set to `https://api.eu.mailgun.net` for EU region                                      |
-| `KOMODO_URL`      | No       | Komodo dashboard URL. Adds a link in alert emails (e.g. `https://komodo.example.com`)                        |
-| `PORT`            | No       | HTTP port (default: `8080`)                                                                                  |
+| Variable                 | Required | Description                                                                                                                    |
+| :----------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| `MAILGUN_API_KEY`        | Yes      | Your Mailgun API key                                                                                                           |
+| `MAILGUN_DOMAIN`         | Yes      | Your Mailgun sending domain (e.g. `mg.example.com`)                                                                            |
+| `MAILGUN_FROM`           | Yes      | Sender address (e.g. `Komodo Alerts <alerts@mg.example.com>`)                                                                  |
+| `MAILGUN_ALERTER_SECRET` | Yes      | Secret that Komodo sends in the Alerter URL. Not from Mailgun: generate with `openssl rand -hex 32`, see [Security](#security) |
+| `MAILGUN_URL`            | No       | Mailgun API base URL. Set to `https://api.eu.mailgun.net` for EU region                                                        |
+| `KOMODO_URL`             | No       | Komodo dashboard URL. Adds a link in alert emails (e.g. `https://komodo.example.com`)                                          |
+| `PORT`                   | No       | HTTP port (default: `8080`)                                                                                                    |
 
 ## Setup
 
@@ -46,36 +46,36 @@ Add your environment variables in the Stack's **Environment** section:
 MAILGUN_API_KEY=[[MAILGUN_API_KEY]]
 MAILGUN_DOMAIN=mg.example.com
 MAILGUN_FROM=Komodo Alerts <alerts@mg.example.com>
-ALERTER_SECRET=[[ALERTER_SECRET]]
+MAILGUN_ALERTER_SECRET=[[MAILGUN_ALERTER_SECRET]]
 # MAILGUN_URL=https://api.eu.mailgun.net
 KOMODO_URL=https://komodo.example.com
 ```
 
 ### 2. Create the alerter in Komodo
 
-Create a new **Alerter** resource with endpoint type **Custom** and set the URL to the alerter's address, with `ALERTER_SECRET` as the password:
+Create a new **Alerter** resource with endpoint type **Custom** and set the URL to the Mailgun alerter's address, with `MAILGUN_ALERTER_SECRET` as the password:
 
 ```
-http://komodo:[[ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com
+http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com
 ```
 
-`[[ALERTER_SECRET]]` is filled in from a Komodo variable. The username can be anything, for example `komodo`.
+`[[MAILGUN_ALERTER_SECRET]]` is filled in from a Komodo variable. The username can be anything, for example `komodo`.
 
 Multiple recipients can be comma-separated:
 
 ```
-http://komodo:[[ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=alice@example.com,bob@example.com
+http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=alice@example.com,bob@example.com
 ```
 
 You can also override the Komodo host url
 
 ```
-http://komodo:[[ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com&komodo_url=https://komodo.example.com
+http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com&komodo_url=https://komodo.example.com
 ```
 
 ### Resource Sync
 
-Create `MAILGUN_API_KEY` and `ALERTER_SECRET` in Komodo first, as secret variables, and keep them out of the sync file. If your sync has `include_variables` on, it also manages variables: it overwrites their values with those in the file and, with `delete` or `managed` on, deletes the ones the file doesn't have.
+Create `MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` in Komodo first, as secret variables, and keep them out of the sync file. If your sync has `include_variables` on, it also manages variables: it overwrites their values with those in the file and, with `delete` or `managed` on, deletes the ones the file doesn't have.
 
 ```toml
 [[stack]]
@@ -102,7 +102,7 @@ environment = """
   MAILGUN_FROM = Komodo Alerts <alerts@mg.example.com>
   MAILGUN_URL = https://api.eu.mailgun.net
   KOMODO_URL = https://komodo.example.com
-  ALERTER_SECRET = [[ALERTER_SECRET]]
+  MAILGUN_ALERTER_SECRET = [[MAILGUN_ALERTER_SECRET]]
 """
 
 [[alerter]]
@@ -111,12 +111,12 @@ name = "Mailgun"
 [alerter.config.endpoint]
 type = "Custom"
 [alerter.config.endpoint.params]
-url = "http://komodo:[[ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com"
+url = "http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com"
 ```
 
 ## Security
 
-Anyone who can reach the port and knows `ALERTER_SECRET` can send email from your Mailgun domain, to any recipient and with their own content. The alerter doesn't start without the secret.
+Anyone who can reach the port and knows `MAILGUN_ALERTER_SECRET` can send email from your Mailgun domain, to any recipient and with their own content. The Mailgun alerter doesn't start without the secret.
 
 Generate it with `openssl rand -hex 32`; hex needs no escaping in the URL. In Komodo, store it as a secret variable. `GET /` doesn't require it, and only returns a health status.
 
@@ -131,9 +131,9 @@ If the alerter doesn't share a Docker network with Komodo Core, remove both `net
     - "100.64.0.1:8080:8080"
   ```
 
-  The alerter URL is then `http://komodo:[[ALERTER_SECRET]]@100.64.0.1:8080/?to=recipient@example.com`.
+  The Alerter URL is then `http://komodo:[[MAILGUN_ALERTER_SECRET]]@100.64.0.1:8080/?to=recipient@example.com`.
 
-- HTTPS through a reverse proxy, with the alerter's own port not reachable from outside. The alerter URL is then e.g. `https://komodo:[[ALERTER_SECRET]]@alerter.example.com/?to=recipient@example.com`.
+- HTTPS through a reverse proxy, with the Mailgun alerter's own port not reachable from outside. The Alerter URL is then e.g. `https://komodo:[[MAILGUN_ALERTER_SECRET]]@alerter.example.com/?to=recipient@example.com`.
 
 ## Development
 

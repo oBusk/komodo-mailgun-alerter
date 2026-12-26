@@ -85,7 +85,7 @@ function post(url: string): Promise<Response> {
 }
 
 test("sends when the URL has the right secret", async () => {
-  const host = await start({ ALERTER_SECRET: SECRET });
+  const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 
   const response = await post(
     `http://komodo:${SECRET}@${host}/?to=a@example.com`,
@@ -96,7 +96,7 @@ test("sends when the URL has the right secret", async () => {
 });
 
 test("sends nothing when the secret is missing or wrong", async () => {
-  const host = await start({ ALERTER_SECRET: SECRET });
+  const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 
   const health = await fetch(`http://${host}/`);
   // Without "to", which would be a 400 if it was read before the secret
@@ -114,11 +114,11 @@ test("sends nothing when the secret is missing or wrong", async () => {
 
 test.each([
   ["unset", {}],
-  ["empty", { ALERTER_SECRET: "" }],
-  ["blank", { ALERTER_SECRET: "  " }],
+  ["empty", { MAILGUN_ALERTER_SECRET: "" }],
+  ["blank", { MAILGUN_ALERTER_SECRET: "  " }],
 ])("refuses to start when the secret is %s", async (_, env) => {
   await expect(start(env)).rejects.toThrow(
-    "Missing required environment variable: ALERTER_SECRET",
+    "Missing required environment variable: MAILGUN_ALERTER_SECRET",
   );
   expect(alerter!.exitCode).not.toBe(0);
 });
