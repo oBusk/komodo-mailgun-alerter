@@ -1,14 +1,14 @@
 import type { Types } from "komodo_client";
-import Mailgun from "mailgun.js";
 import { formatAlert } from "./format.ts";
+import { createMailgunClient } from "./mailgun.ts";
 
 const MAILGUN_API_KEY = requireEnv("MAILGUN_API_KEY");
 const MAILGUN_DOMAIN = requireEnv("MAILGUN_DOMAIN");
 const MAILGUN_FROM = requireEnv("MAILGUN_FROM");
 
-const mailgunClient = new Mailgun(FormData).client({
-  username: "api",
-  key: MAILGUN_API_KEY,
+const mailgunClient = createMailgunClient({
+  apiKey: MAILGUN_API_KEY,
+  domain: MAILGUN_DOMAIN,
   url: process.env.MAILGUN_URL,
 });
 
@@ -42,7 +42,7 @@ Bun.serve({
         const { subject, text, html } = formatAlert(alert, { komodoUrl });
 
         try {
-          await mailgunClient.messages.create(MAILGUN_DOMAIN, {
+          await mailgunClient.send({
             from: MAILGUN_FROM,
             to,
             subject,
