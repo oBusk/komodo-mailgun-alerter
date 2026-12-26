@@ -54,6 +54,8 @@ export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
         );
       }
 
+      const authorization = basicAuth(apiKey);
+
       const body = new FormData();
       body.append("from", from);
       // One field per recipient, as Mailgun recommends for names with commas
@@ -62,14 +64,12 @@ export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
       body.append("text", text);
       body.append("html", html);
 
-      // Basic auth with the username "api":
-      // https://documentation.mailgun.com/docs/mailgun/api-reference/mg-auth
       let response: Response;
       let responseBody: string;
       try {
         response = await fetch(endpoint, {
           method: "POST",
-          headers: { Authorization: `Basic ${btoa(`api:${apiKey}`)}` },
+          headers: { Authorization: authorization },
           body,
         });
         responseBody = await response.text();
@@ -85,9 +85,9 @@ export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
           `Mailgun responded with ${response.status}: ${errorMessage(responseBody)}`,
         );
       }
-      // Mailgun answers with JSON when it accepts a message. Anything else is
+      // Mailgun answers with an ID when it accepts a message. Anything else is
       // another page, such as Mailgun's own root page, so nothing was sent.
-      if (!isJson(responseBody)) {
+      if (!parseObject(responseBody)?.id) {
         throw new MailgunError(
           "rejected",
           `Incorrect Mailgun URL, got: ${responseBody.slice(0, 200)}`,
@@ -104,12 +104,29 @@ function errorReason(status: number): MailgunErrorReason {
   return "unavailable";
 }
 
-function isJson(body: string): boolean {
+/**
+ * Basic auth with the username "api".
+ * @see https://documentation.mailgun.com/docs/mailgun/api-reference/mg-auth
+ */
+function basicAuth(apiKey: string): string {
   try {
-    JSON.parse(body);
-    return true;
+    return `Basic ${btoa(`api:${apiKey}`)}`;
   } catch {
-    return false;
+    throw new MailgunError(
+      "rejected",
+      "MAILGUN_API_KEY has a character that can't be in a key, maybe an invisible one",
+    );
+  }
+}
+
+function parseObject(body: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(body);
+    return typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
   }
 }
 
@@ -119,9 +136,6 @@ function isJson(body: string): boolean {
  * @see https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages
  */
 function errorMessage(body: string): string {
-  try {
-    return JSON.parse(body).message ?? body;
-  } catch {
-    return body;
-  }
+  const message = parseObject(body)?.message;
+  return typeof message === "string" ? message : body;
 }

@@ -144,6 +144,8 @@ describe("when the email can't be sent", () => {
   test.each([
     ["Mailgun's root page", "Mailgun Magnificent API"],
     ["another website", "<!DOCTYPE html><h1>Welcome</h1>"],
+    ["another API", '{"ok":true}'],
+    ["an API that answers null", "null"],
   ])("answers 422 when the Mailgun URL is %s", async (_, page) => {
     const host = await start({ ALERTER_SECRET: SECRET });
     mailgun.reload({ fetch: () => new Response(page) });
@@ -168,6 +170,24 @@ describe("when the email can't be sent", () => {
 
     expect(response.status).toBe(422);
     expect(await response.text()).toContain("Incorrect Mailgun URL");
+  });
+
+  test("answers 422 when the API key can't be sent in a header", async () => {
+    const host = await start({
+      ALERTER_SECRET: SECRET,
+      // Ends with a zero-width space, which is easy to paste by mistake
+      MAILGUN_API_KEY: "key-secret\u200b",
+    });
+
+    const response = await post(
+      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+    );
+
+    expect(response.status).toBe(422);
+    const { error } = (await response.json()) as { error: string };
+    expect(error).toContain("MAILGUN_API_KEY");
+    expect(error).not.toContain("key-secret");
+    expect(mailgunRequests).toEqual([]);
   });
 
   test("answers 502 when Mailgun is unreachable", async () => {
