@@ -20,12 +20,40 @@ export interface MailgunMessage {
   html: string;
 }
 
+/**
+ * Why an email wasn't sent:
+ * - `rejected`: Mailgun or the URL would refuse the same request again
+ * - `rate-limited`: Mailgun gets too many requests
+ * - `unavailable`: Mailgun can't be reached or fails itself
+ */
+export type MailgunErrorReason = "rejected" | "rate-limited" | "unavailable";
+
+export class MailgunError extends Error {
+  override name = "MailgunError";
+
+  constructor(
+    readonly reason: MailgunErrorReason,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
 export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
   const baseUrl = url || "https://api.mailgun.net";
   const endpoint = `${baseUrl.replace(/\/+$/, "")}/v3/${domain}/messages`;
 
   return {
+    /** Throws a {@link MailgunError} if Mailgun doesn't accept the message. */
     async send({ from, to, subject, text, html }: MailgunMessage) {
+      if (!URL.canParse(endpoint)) {
+        throw new MailgunError(
+          "rejected",
+          `Incorrect Mailgun URL, it can't be parsed: ${baseUrl}`,
+        );
+      }
+
       const body = new FormData();
       body.append("from", from);
       // One field per recipient, as Mailgun recommends for names with commas
@@ -36,25 +64,53 @@ export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
 
       // Basic auth with the username "api":
       // https://documentation.mailgun.com/docs/mailgun/api-reference/mg-auth
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { Authorization: `Basic ${btoa(`api:${apiKey}`)}` },
-        body,
-      });
+      let response: Response;
+      let responseBody: string;
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: { Authorization: `Basic ${btoa(`api:${apiKey}`)}` },
+          body,
+        });
+        responseBody = await response.text();
+      } catch (cause) {
+        throw new MailgunError("unavailable", "Could not reach Mailgun", {
+          cause,
+        });
+      }
 
-      const responseBody = await response.text();
       if (!response.ok) {
-        throw new Error(
+        throw new MailgunError(
+          errorReason(response.status),
           `Mailgun responded with ${response.status}: ${errorMessage(responseBody)}`,
         );
       }
-      // A 200 from Mailgun's root page, so nothing was sent. Not documented by
-      // Mailgun; mailgun.js has the same check.
-      if (responseBody === "Mailgun Magnificent API") {
-        throw new Error(`Incorrect Mailgun URL, got: ${responseBody}`);
+      // Mailgun answers with JSON when it accepts a message. Anything else is
+      // another page, such as Mailgun's own root page, so nothing was sent.
+      if (!isJson(responseBody)) {
+        throw new MailgunError(
+          "rejected",
+          `Incorrect Mailgun URL, got: ${responseBody.slice(0, 200)}`,
+        );
       }
     },
   };
+}
+
+function errorReason(status: number): MailgunErrorReason {
+  if (status === 429) return "rate-limited";
+  // 408 is a timeout, so it can work the next time
+  if (status >= 400 && status < 500 && status !== 408) return "rejected";
+  return "unavailable";
+}
+
+function isJson(body: string): boolean {
+  try {
+    JSON.parse(body);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

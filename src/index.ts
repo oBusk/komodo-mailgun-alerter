@@ -1,7 +1,11 @@
 import type { Types } from "komodo_client";
 import { createAuthCheck } from "./auth.ts";
-import { formatAlert } from "./format.ts";
-import { createMailgunClient } from "./mailgun.ts";
+import { type FormattedAlert, formatAlert } from "./format.ts";
+import {
+  createMailgunClient,
+  MailgunError,
+  type MailgunErrorReason,
+} from "./mailgun.ts";
 
 const MAILGUN_API_KEY = requireEnv("MAILGUN_API_KEY");
 const MAILGUN_DOMAIN = requireEnv("MAILGUN_DOMAIN");
@@ -12,6 +16,14 @@ const mailgunClient = createMailgunClient({
   domain: MAILGUN_DOMAIN,
   url: process.env.MAILGUN_URL,
 });
+
+// Komodo sends an alert again after a 429 or 5xx, and only then
+const errorStatus: Record<MailgunErrorReason, number> = {
+  // Not Mailgun's own status, as a 401 would look like a wrong secret
+  rejected: 422,
+  "rate-limited": 429,
+  unavailable: 502,
+};
 
 const KOMODO_URL = process.env.KOMODO_URL;
 const PORT = Number(process.env.PORT) || 8080;
@@ -44,21 +56,25 @@ Bun.serve({
         const komodoUrl =
           new URL(req.url).searchParams.get("komodo_url") || KOMODO_URL;
 
-        const { subject, text, html } = formatAlert(alert, { komodoUrl });
+        let email: FormattedAlert;
+        try {
+          email = formatAlert(alert, { komodoUrl });
+        } catch (err) {
+          console.error("Could not read the alert:", err);
+          return Response.json(
+            { error: "The body is not a Komodo alert" },
+            { status: 400 },
+          );
+        }
 
         try {
-          await mailgunClient.send({
-            from: MAILGUN_FROM,
-            to,
-            subject,
-            text,
-            html,
-          });
+          await mailgunClient.send({ from: MAILGUN_FROM, to, ...email });
         } catch (err) {
+          if (!(err instanceof MailgunError)) throw err;
           console.error("Mailgun send failed:", err);
           return Response.json(
-            { error: "Failed to send email" },
-            { status: 500 },
+            { error: `Failed to send email: ${err.message}` },
+            { status: errorStatus[err.reason] },
           );
         }
 

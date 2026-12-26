@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 // Runs the real server as a subprocess, against a fake Mailgun.
 
@@ -80,8 +80,8 @@ async function stopAndReadLogs(): Promise<string> {
   return stdout + stderr;
 }
 
-function post(url: string): Promise<Response> {
-  return fetch(url, { method: "POST", body: JSON.stringify(alert) });
+function post(url: string, body: unknown = alert): Promise<Response> {
+  return fetch(url, { method: "POST", body: JSON.stringify(body) });
 }
 
 test("sends when the URL has the right secret", async () => {
@@ -110,6 +110,93 @@ test("sends nothing when the secret is missing or wrong", async () => {
   const logs = await stopAndReadLogs();
   expect(logs).not.toContain(SECRET);
   expect(logs).not.toContain("nope");
+});
+
+// Komodo sends an alert again after a 429 or 5xx, and only then
+describe("when the email can't be sent", () => {
+  test.each([
+    [401, 422, "Forbidden"],
+    [400, 422, "to parameter is not a valid address"],
+    [404, 422, "Domain not found: mg.example.com"],
+    [429, 429, "Too many requests"],
+    [408, 502, "Request timeout"],
+    [500, 502, "Internal Server Error"],
+    [503, 502, "Service unavailable"],
+  ])(
+    "answers a %d from Mailgun with %d and the reason",
+    async (mailgunStatus, status, message) => {
+      const host = await start({ ALERTER_SECRET: SECRET });
+      mailgun.reload({
+        fetch: () => Response.json({ message }, { status: mailgunStatus }),
+      });
+
+      const response = await post(
+        `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+      );
+
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual({
+        error: `Failed to send email: Mailgun responded with ${mailgunStatus}: ${message}`,
+      });
+    },
+  );
+
+  test.each([
+    ["Mailgun's root page", "Mailgun Magnificent API"],
+    ["another website", "<!DOCTYPE html><h1>Welcome</h1>"],
+  ])("answers 422 when the Mailgun URL is %s", async (_, page) => {
+    const host = await start({ ALERTER_SECRET: SECRET });
+    mailgun.reload({ fetch: () => new Response(page) });
+
+    const response = await post(
+      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+    );
+
+    expect(response.status).toBe(422);
+    expect(await response.text()).toContain("Incorrect Mailgun URL");
+  });
+
+  test("answers 422 when the Mailgun URL has no scheme", async () => {
+    const host = await start({
+      ALERTER_SECRET: SECRET,
+      MAILGUN_URL: "api.eu.mailgun.net",
+    });
+
+    const response = await post(
+      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+    );
+
+    expect(response.status).toBe(422);
+    expect(await response.text()).toContain("Incorrect Mailgun URL");
+  });
+
+  test("answers 502 when Mailgun is unreachable", async () => {
+    const host = await start({ ALERTER_SECRET: SECRET });
+    await mailgun.stop(true);
+
+    const response = await post(
+      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+    );
+
+    expect(response.status).toBe(502);
+    expect(await response.text()).toContain("Could not reach Mailgun");
+  });
+
+  test.each([
+    ["null", null],
+    ["not an alert", { hello: "world" }],
+    ["without a timestamp", { ...alert, ts: undefined }],
+  ])("answers 400 when the body is %s", async (_, body) => {
+    const host = await start({ ALERTER_SECRET: SECRET });
+
+    const response = await post(
+      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+      body,
+    );
+
+    expect(response.status).toBe(400);
+    expect(mailgunRequests).toEqual([]);
+  });
 });
 
 test.each([
