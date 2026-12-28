@@ -22,7 +22,7 @@ export function readSettings(env: Env): Settings {
     alerterSecret: readRequired(
       env,
       "MAILGUN_ALERTER_SECRET",
-      ". Generate a value with: openssl rand -hex 32",
+      "Generate a value with: openssl rand -hex 32",
     ),
     mailgunUrl: readUrl(env, "MAILGUN_URL"),
     komodoUrl: readUrl(env, "KOMODO_URL"),
@@ -30,10 +30,11 @@ export function readSettings(env: Env): Settings {
   };
 }
 
-function readRequired(env: Env, name: string, hint = ""): string {
+function readRequired(env: Env, name: string, hint?: string): string {
   const value = readValue(env, name);
   if (value === undefined) {
-    throw new Error(`Missing required environment variable: ${name}${hint}`);
+    const message = `Missing required environment variable: ${name}`;
+    throw new Error(hint ? `${message}. ${hint}` : message);
   }
   return value;
 }
