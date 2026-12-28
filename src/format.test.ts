@@ -855,7 +855,7 @@ describe("preheader", () => {
   const stack = { id: "1", name: "media", server_name: "nas" };
   const err = { error: "Failed to connect", trace: ["connection refused"] };
 
-  function preheader(data: Alert["data"], overrides: Partial<Alert> = {}) {
+  function preheaderOf(data: Alert["data"], overrides: Partial<Alert> = {}) {
     return formatAlert(makeAlert({ ...overrides, data })).preheader;
   }
 
@@ -955,13 +955,13 @@ describe("preheader", () => {
       },
     ],
   ])("starts with the detail: %s", (expected, data) => {
-    expect(preheader(data)).toBe(expected);
+    expect(preheaderOf(data)).toBe(expected);
   });
 
   test("names an image once, without its registry or digest", () => {
     const image = "localhost:5000/team/app:1.2@sha256:0123abcd";
     expect(
-      preheader({
+      preheaderOf({
         type: "StackAutoUpdated",
         data: { ...stack, images: [image, image] },
       }),
@@ -970,7 +970,7 @@ describe("preheader", () => {
 
   test("says that a resolved alert has recovered", () => {
     expect(
-      preheader(
+      preheaderOf(
         { type: "StackUnhealthy", data: { ...stack, services: ["sonarr"] } },
         { resolved: true, level: "OK" as Types.SeverityLevel },
       ),
@@ -979,7 +979,7 @@ describe("preheader", () => {
 
   test("has the current usage when a disk alert is resolved", () => {
     expect(
-      preheader(
+      preheaderOf(
         {
           type: "ServerDisk",
           data: { ...server, path: "/data", used_gb: 500, total_gb: 1000 },
@@ -1000,7 +1000,7 @@ describe("preheader", () => {
     ["the message without more", "Backup failed", undefined, "Backup failed"],
     ["the details without a message", " ", "Disk is full", "Disk is full"],
   ])("of a custom alert is %s", (_, message, details, expected) => {
-    expect(preheader({ type: "Custom", data: { message, details } })).toBe(
+    expect(preheaderOf({ type: "Custom", data: { message, details } })).toBe(
       expected,
     );
   });

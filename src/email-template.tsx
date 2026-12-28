@@ -4,6 +4,9 @@ import type { AlertStatus, AlertTime } from "./format.ts";
 // follows it. They have no visible shape, and aren't collapsed like spaces.
 const preheaderPadding = "\u034F\u200C\u00A0".repeat(150);
 
+// A string, because mso-hide (for Outlook) isn't a property the style object knows
+const preheaderStyle = "display:none;max-height:0;overflow:hidden;mso-hide:all";
+
 interface EmailTemplateProps {
   preheader: string;
   status?: AlertStatus;
@@ -32,10 +35,7 @@ export function EmailTemplate({
           fontFamily: "system-ui,-apple-system,sans-serif",
         }}
       >
-        <div
-          safe
-          style="display:none;max-height:0;overflow:hidden;mso-hide:all"
-        >
+        <div safe style={preheaderStyle}>
           {preheader + preheaderPadding}
         </div>
         {status ? (

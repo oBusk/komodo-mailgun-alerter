@@ -73,8 +73,13 @@ function shorten(line: string): string {
 /** The first line of a custom alert's message, shortened if it is very long. */
 function customSubject(data: AlertData): string | undefined {
   if (data.type !== "Custom") return undefined;
-  const line = data.data.message.trim().split("\n")[0]?.trim();
-  return line ? shorten(line) : undefined;
+  const { firstLine } = splitMessage(data.data.message);
+  return firstLine ? shorten(firstLine) : undefined;
+}
+
+function splitMessage(message: string): { firstLine: string; rest: string } {
+  const [firstLine = "", ...rest] = message.trim().split("\n");
+  return { firstLine: firstLine.trim(), rest: rest.join("\n") };
 }
 
 const resolvableAlertTypes = new Set<AlertData["type"]>([
@@ -186,6 +191,13 @@ function formatLocation(d: {
   return "";
 }
 
+function formatUsage(d: { used_gb: number; total_gb: number }) {
+  return {
+    size: `${d.used_gb.toFixed(1)} GB / ${d.total_gb.toFixed(1)} GB`,
+    pct: ((d.used_gb / d.total_gb) * 100).toFixed(1),
+  };
+}
+
 function errorWithCauses(err: Types._Serror): string {
   return [err.error, ...err.trace].join(": ");
 }
@@ -207,15 +219,15 @@ function formatData(data: AlertData, resolved: boolean): string {
     }
     case "ServerMem": {
       const d = data.data;
-      const pct = ((d.used_gb / d.total_gb) * 100).toFixed(1);
+      const { size, pct } = formatUsage(d);
       const region = d.region ? ` (${d.region})` : "";
-      return `Memory: ${d.used_gb.toFixed(1)} GB / ${d.total_gb.toFixed(1)} GB (${pct}%) on ${d.name}${region}`;
+      return `Memory: ${size} (${pct}%) on ${d.name}${region}`;
     }
     case "ServerDisk": {
       const d = data.data;
-      const pct = ((d.used_gb / d.total_gb) * 100).toFixed(1);
+      const { size, pct } = formatUsage(d);
       const region = d.region ? ` (${d.region})` : "";
-      return `Disk: ${d.used_gb.toFixed(1)} GB / ${d.total_gb.toFixed(1)} GB (${pct}%) on ${d.name}${region}\nMount: ${d.path}`;
+      return `Disk: ${size} (${pct}%) on ${d.name}${region}\nMount: ${d.path}`;
     }
     case "ServerUnreachable": {
       const d = data.data;
@@ -326,27 +338,27 @@ function formatPreheader(
   resolved: boolean,
   body: string,
 ): string {
-  const sentence = detailFirstSentence(data, resolved) ?? body;
-  return shorten(sentence.replace(/\s+/g, " ").trim());
+  const text = detailFirstText(data, resolved) ?? body;
+  return shorten(text.replace(/\s+/g, " ").trim());
 }
 
 /**
  * A phone only shows about 40 characters, so this starts with the detail and
  * leaves the name to the subject. Undefined when the body already reads well.
  */
-function detailFirstSentence(
+function detailFirstText(
   data: AlertData,
   resolved: boolean,
 ): string | undefined {
   if (data.type === "ServerDisk") {
     const d = data.data;
-    const pct = ((d.used_gb / d.total_gb) * 100).toFixed(1);
-    return `${pct}% of ${d.path} used on ${d.name} (${d.used_gb.toFixed(1)} GB / ${d.total_gb.toFixed(1)} GB)`;
+    const { size, pct } = formatUsage(d);
+    return `${pct}% of ${d.path} used on ${d.name} (${size})`;
   }
   if (data.type === "Custom") {
     // The first line is the subject
-    const [, ...rest] = data.data.message.trim().split("\n");
-    return [...rest, data.data.details ?? ""].join("\n").trim() || undefined;
+    const { rest } = splitMessage(data.data.message);
+    return `${rest}\n${data.data.details ?? ""}`.trim() || undefined;
   }
   // The other details are from when the alert opened
   if (resolved) return undefined;
