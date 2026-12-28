@@ -20,6 +20,8 @@ Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have b
 
 ### 1. Deploy the Mailgun alerter
 
+The image supports `linux/amd64` and `linux/arm64`, such as a Raspberry Pi with a 64-bit OS.
+
 Create a Komodo **Stack** with this compose file:
 
 ```yaml
