@@ -47,30 +47,3 @@ describe("checking a request", () => {
     expect(await response?.json()).toEqual({ error: "Unauthorized" });
   });
 });
-
-test.each([[undefined], [""], ["   "], ["\t\n"]])(
-  "refuses the missing or blank secret %j",
-  (secret) => {
-    expect(() => createAuthCheck(secret)).toThrow(
-      /MAILGUN_ALERTER_SECRET.*openssl rand -hex 32/,
-    );
-  },
-);
-
-test.each(["[[MAILGUN_ALERTER_SECRET]]", " [[OTHER_NAME]] "])(
-  "refuses the unresolved Komodo variable %j",
-  (secret) => {
-    expect(() => createAuthCheck(secret)).toThrow(
-      "MAILGUN_ALERTER_SECRET is an unresolved Komodo variable",
-    );
-  },
-);
-
-test.each(["12345", "[[partly", "a[[b]]c"])(
-  "allows the secret %j",
-  (secret) => {
-    const check = createAuthCheck(secret);
-
-    expect(check(request(basic(`komodo:${secret}`)))).toBeNull();
-  },
-);

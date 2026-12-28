@@ -192,20 +192,6 @@ describe("when the email can't be sent", () => {
     expect(await response.text()).toContain("Incorrect Mailgun URL");
   });
 
-  test("answers 422 when the Mailgun URL has no scheme", async () => {
-    const host = await start({
-      MAILGUN_ALERTER_SECRET: SECRET,
-      MAILGUN_URL: "api.eu.mailgun.net",
-    });
-
-    const response = await post(
-      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
-    );
-
-    expect(response.status).toBe(422);
-    expect(await response.text()).toContain("Incorrect Mailgun URL");
-  });
-
   test("answers 422 when the API key can't be sent in a header", async () => {
     const host = await start({
       MAILGUN_ALERTER_SECRET: SECRET,
@@ -253,14 +239,28 @@ describe("when the email can't be sent", () => {
   });
 });
 
+// Which values are refused is tested in settings.test.ts
 test.each([
-  ["unset", {}],
-  ["empty", { MAILGUN_ALERTER_SECRET: "" }],
-  ["blank", { MAILGUN_ALERTER_SECRET: "  " }],
-])("refuses to start when the secret is %s", async (_, env) => {
-  await expect(start(env)).rejects.toThrow(
-    "Missing required environment variable: MAILGUN_ALERTER_SECRET",
+  ["the secret is missing", "MAILGUN_ALERTER_SECRET", ""],
+  ["the port is invalid", "PORT", "80a"],
+  ["the Mailgun URL has no scheme", "MAILGUN_URL", "api.eu.mailgun.net"],
+  [
+    "a Komodo variable is unresolved",
+    "MAILGUN_API_KEY",
+    "key-secret-[[SUFFIX]]",
+  ],
+])("refuses to start when %s", async (_, name, value) => {
+  const error = await start({
+    MAILGUN_ALERTER_SECRET: SECRET,
+    [name]: value,
+  }).then(
+    () => "started",
+    (err: Error) => err.message,
   );
+
+  expect(error).toContain(name);
+  expect(error).not.toContain(SECRET);
+  expect(error).not.toContain("key-secret");
   expect(alerter!.exitCode).not.toBe(0);
 });
 

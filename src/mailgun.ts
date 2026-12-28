@@ -2,7 +2,7 @@ export interface MailgunConfig {
   apiKey: string;
   domain: string;
   /**
-   * API base URL. Defaults to the US region when missing or empty.
+   * API base URL. Defaults to the US region.
    * @see https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview#base-url
    */
   url?: string;
@@ -40,20 +40,16 @@ export class MailgunError extends Error {
   }
 }
 
-export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
-  const baseUrl = url || "https://api.mailgun.net";
-  const endpoint = `${baseUrl.replace(/\/+$/, "")}/v3/${domain}/messages`;
+export function createMailgunClient({
+  apiKey,
+  domain,
+  url = "https://api.mailgun.net",
+}: MailgunConfig) {
+  const endpoint = `${url.replace(/\/+$/, "")}/v3/${domain}/messages`;
 
   return {
     /** Throws a {@link MailgunError} if Mailgun doesn't accept the message. */
     async send({ from, to, subject, text, html }: MailgunMessage) {
-      if (!URL.canParse(endpoint)) {
-        throw new MailgunError(
-          "rejected",
-          `Incorrect Mailgun URL, it can't be parsed: ${baseUrl}`,
-        );
-      }
-
       const authorization = basicAuth(apiKey);
 
       const body = new FormData();
