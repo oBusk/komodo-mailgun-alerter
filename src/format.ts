@@ -6,6 +6,8 @@ type AlertData = Types.AlertData;
 
 export interface FormattedAlert {
   subject: string;
+  /** Hidden in the HTML, but shown by an inbox after the subject. */
+  preheader: string;
   text: string;
   html: string;
 }
@@ -28,6 +30,7 @@ export function formatAlert(
   const status = alertStatus(alert);
   const resolved = isResolved(alert);
   const body = formatData(alert.data, resolved);
+  const preheader = formatPreheader(alert.data, resolved, body);
   const times = formatTimes(alert, resolved);
 
   const text = [
@@ -42,6 +45,7 @@ export function formatAlert(
   const html =
     "<!DOCTYPE html>" +
     EmailTemplate({
+      preheader,
       status,
       header: formatSubjectContent(alert),
       body,
@@ -50,7 +54,7 @@ export function formatAlert(
       resourceUrl,
     });
 
-  return { subject, text, html };
+  return { subject, preheader, text, html };
 }
 
 function formatSubject(alert: Alert): string {
@@ -59,15 +63,18 @@ function formatSubject(alert: Alert): string {
   return status ? `[${status.label}] ${content}` : content;
 }
 
-const maxCustomSubjectLength = 150;
+const maxLineLength = 150;
+
+function shorten(line: string): string {
+  if (line.length <= maxLineLength) return line;
+  return `${line.slice(0, maxLineLength - 1)}…`;
+}
 
 /** The first line of a custom alert's message, shortened if it is very long. */
 function customSubject(data: AlertData): string | undefined {
   if (data.type !== "Custom") return undefined;
   const line = data.data.message.trim().split("\n")[0]?.trim();
-  if (!line) return undefined;
-  if (line.length <= maxCustomSubjectLength) return line;
-  return `${line.slice(0, maxCustomSubjectLength - 1)}…`;
+  return line ? shorten(line) : undefined;
 }
 
 const resolvableAlertTypes = new Set<AlertData["type"]>([
@@ -179,8 +186,12 @@ function formatLocation(d: {
   return "";
 }
 
+function errorWithCauses(err: Types._Serror): string {
+  return [err.error, ...err.trace].join(": ");
+}
+
 function formatError(err?: Types._Serror): string {
-  return err ? `\nError: ${[err.error, ...err.trace].join(": ")}` : "";
+  return err ? `\nError: ${errorWithCauses(err)}` : "";
 }
 
 /**
@@ -308,6 +319,98 @@ function formatData(data: AlertData, resolved: boolean): string {
         "No alert data"
       );
   }
+}
+
+function formatPreheader(
+  data: AlertData,
+  resolved: boolean,
+  body: string,
+): string {
+  const sentence = detailFirstSentence(data, resolved) ?? body;
+  return shorten(sentence.replace(/\s+/g, " ").trim());
+}
+
+/**
+ * A phone only shows about 40 characters, so this starts with the detail and
+ * leaves the name to the subject. Undefined when the body already reads well.
+ */
+function detailFirstSentence(
+  data: AlertData,
+  resolved: boolean,
+): string | undefined {
+  if (data.type === "ServerDisk") {
+    const d = data.data;
+    const pct = ((d.used_gb / d.total_gb) * 100).toFixed(1);
+    return `${pct}% of ${d.path} used on ${d.name} (${d.used_gb.toFixed(1)} GB / ${d.total_gb.toFixed(1)} GB)`;
+  }
+  if (data.type === "Custom") {
+    // The first line is the subject
+    const [, ...rest] = data.data.message.trim().split("\n");
+    return [...rest, data.data.details ?? ""].join("\n").trim() || undefined;
+  }
+  // The other details are from when the alert opened
+  if (resolved) return undefined;
+
+  switch (data.type) {
+    case "ServerUnreachable": {
+      const { err } = data.data;
+      return err && `Connection failed: ${errorWithCauses(err)}`;
+    }
+    case "ServerDockerUnavailable": {
+      const { err } = data.data;
+      return err && `Docker error: ${errorWithCauses(err)}`;
+    }
+    case "SwarmUnhealthy": {
+      const { err } = data.data;
+      return err && `Swarm error: ${errorWithCauses(err)}`;
+    }
+    case "ServerVersionMismatch": {
+      const d = data.data;
+      return `Server has ${d.server_version}, Komodo Core has ${d.core_version}`;
+    }
+    case "ContainerStateChange":
+    case "StackStateChange": {
+      const d = data.data;
+      return `Went from ${d.from} to ${d.to}${formatLocation(d)}`;
+    }
+    case "StackUnhealthy": {
+      const d = data.data;
+      const services = new Set(d.services);
+      if (!services.size) return undefined;
+      const verb = services.size === 1 ? "is" : "are";
+      return `${formatList(services)} ${verb} unhealthy${formatLocation(d)}`;
+    }
+    case "DeploymentImageUpdateAvailable": {
+      const d = data.data;
+      return `New image${formatLocation(d)}: ${shortImageName(d.image)}`;
+    }
+    case "DeploymentAutoUpdated": {
+      const d = data.data;
+      return `Updated to ${shortImageName(d.image)}${formatLocation(d)}`;
+    }
+    case "StackImageUpdateAvailable": {
+      const d = data.data;
+      return `New image for ${d.service}${formatLocation(d)}: ${shortImageName(d.image)}`;
+    }
+    case "StackAutoUpdated": {
+      const d = data.data;
+      // Services can share an image
+      const images = new Set(d.images.map(shortImageName));
+      if (!images.size) return undefined;
+      return `Updated ${formatList(images)}${formatLocation(d)}`;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function formatList(items: Iterable<string>): string {
+  return new Intl.ListFormat("en-GB").format(items);
+}
+
+/** `lscr.io/linuxserver/sonarr:latest@sha256:…` becomes `sonarr:latest`. */
+function shortImageName(image: string): string {
+  return image.replace(/@.*$/, "").replace(/^.*\//, "");
 }
 
 function resourcePath({ type, id }: Types.ResourceTarget): string {
