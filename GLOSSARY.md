@@ -20,5 +20,5 @@ _Avoid_: Notification
 An **Alert** that a stack or deployment went from one state to another. It is an event, not a problem, so it has no severity and never resolves.
 
 **Preheader**:
-The short text an inbox shows after an email's subject. It adds what the subject leaves out.
+The short text an inbox shows after an email's subject. It says what happened in a full sentence.
 _Avoid_: Preview, snippet
