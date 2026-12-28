@@ -241,14 +241,17 @@ const INSTANCE_ID = crypto.randomUUID();
 
 function renderGallery(): string {
   const cards = sampleAlerts.map(({ label, alert, komodoUrl }) => {
-    const { subject, html, text } = formatAlert(alert, { komodoUrl });
+    const { subject, preheader, html, text } = formatAlert(alert, {
+      komodoUrl,
+    });
     return `
       <div style="margin-bottom: 40px;">
         <h2 style="font-family: system-ui; margin: 0 0 4px 0; font-size: 14px; color: #666;">
           ${label}
         </h2>
         <div style="font-family: monospace; font-size: 12px; color: #999; margin-bottom: 8px;">
-          Subject: ${subject}
+          Subject: ${subject}<br>
+          Preheader: ${preheader}
         </div>
         <div style="border: 1px solid #ddd; border-radius: 4px; overflow: hidden; max-width: 600px;">
           <iframe

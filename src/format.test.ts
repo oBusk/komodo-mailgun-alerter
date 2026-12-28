@@ -804,3 +804,228 @@ describe("alert that isn't resolved", () => {
     );
   });
 });
+
+describe("preheader", () => {
+  const server = { id: "1", name: "nas" };
+
+  test("is the first text in the email, and hidden", () => {
+    const { preheader, html } = formatAlert(
+      makeAlert({
+        data: { type: "ServerCpu", data: { ...server, percentage: 92.4 } },
+      }),
+    );
+    expect(preheader).toBe("CPU usage at 92.4% on nas");
+    expect(html).toMatch(
+      /<body[^>]*><div style="display:none[^>]*>CPU usage at 92\.4% on nas/,
+    );
+  });
+
+  test("is followed by invisible characters, so no other text is shown", () => {
+    const { html } = formatAlert(
+      makeAlert({
+        data: { type: "ServerCpu", data: { ...server, percentage: 92.4 } },
+      }),
+    );
+    expect(html).toMatch(/on nas[\u034F\u200C\u00A0]{300,}<\/div>/);
+  });
+
+  test("is one line of at most 150 characters", () => {
+    const { preheader } = formatAlert(
+      makeAlert({
+        data: {
+          type: "ActionFailed",
+          data: { id: "1", name: `a\n  b ${"x".repeat(500)}` },
+        },
+      }),
+    );
+    expect(preheader).toStartWith("Action failed: a b xxx");
+    expect(preheader).toEndWith("x…");
+    expect(preheader).toHaveLength(150);
+  });
+
+  test("escapes HTML", () => {
+    const { html } = formatAlert(
+      makeAlert({
+        data: { type: "ActionFailed", data: { id: "1", name: "<b>x</b>" } },
+      }),
+    );
+    expect(html).not.toContain("<b>");
+  });
+
+  const stack = { id: "1", name: "media", server_name: "nas" };
+  const err = { error: "Failed to connect", trace: ["connection refused"] };
+
+  function preheaderOf(data: Alert["data"], overrides: Partial<Alert> = {}) {
+    return formatAlert(makeAlert({ ...overrides, data })).preheader;
+  }
+
+  test.each<[string, Alert["data"]]>([
+    [
+      "95.0% of /data used on nas (950.0 GB / 1000.0 GB)",
+      {
+        type: "ServerDisk",
+        data: { ...server, path: "/data", used_gb: 950, total_gb: 1000 },
+      },
+    ],
+    [
+      "Connection failed: Failed to connect: connection refused",
+      { type: "ServerUnreachable", data: { ...server, err } },
+    ],
+    ["Server nas is unreachable", { type: "ServerUnreachable", data: server }],
+    [
+      "Docker error: Failed to connect: connection refused",
+      { type: "ServerDockerUnavailable", data: { ...server, err } },
+    ],
+    [
+      "Swarm error: Failed to connect: connection refused",
+      { type: "SwarmUnhealthy", data: { ...server, err } },
+    ],
+    [
+      "Server has 2.3.0, Komodo Core has 2.4.0",
+      {
+        type: "ServerVersionMismatch",
+        data: { ...server, server_version: "2.3.0", core_version: "2.4.0" },
+      },
+    ],
+    [
+      "Went from running to stopped on nas",
+      {
+        type: "StackStateChange",
+        data: { ...stack, from: "running" as never, to: "stopped" as never },
+      },
+    ],
+    [
+      "Went from running to exited on nas",
+      {
+        type: "ContainerStateChange",
+        data: { ...stack, from: "running" as never, to: "exited" as never },
+      },
+    ],
+    [
+      "sonarr is unhealthy on nas",
+      { type: "StackUnhealthy", data: { ...stack, services: ["sonarr"] } },
+    ],
+    [
+      "sonarr, radarr and bazarr are unhealthy on nas",
+      {
+        type: "StackUnhealthy",
+        data: { ...stack, services: ["sonarr", "radarr", "bazarr"] },
+      },
+    ],
+    [
+      "Stack media is unhealthy on nas",
+      { type: "StackUnhealthy", data: { ...stack, services: [] } },
+    ],
+    [
+      "New image on nas: nginx:1.29",
+      {
+        type: "DeploymentImageUpdateAvailable",
+        data: { ...stack, image: "nginx:1.29" },
+      },
+    ],
+    [
+      "Updated to nginx:1.29 on nas",
+      {
+        type: "DeploymentAutoUpdated",
+        data: { ...stack, image: "nginx:1.29" },
+      },
+    ],
+    [
+      "New image for sonarr on nas: linuxserver/sonarr:latest",
+      {
+        type: "StackImageUpdateAvailable",
+        data: {
+          ...stack,
+          service: "sonarr",
+          image: "lscr.io/linuxserver/sonarr:latest",
+        },
+      },
+    ],
+    [
+      "Updated linuxserver/sonarr:latest and linuxserver/radarr:latest on nas",
+      {
+        type: "StackAutoUpdated",
+        data: {
+          ...stack,
+          images: [
+            "lscr.io/linuxserver/sonarr:latest",
+            "lscr.io/linuxserver/radarr:latest",
+          ],
+        },
+      },
+    ],
+  ])("starts with the detail: %s", (expected, data) => {
+    expect(preheaderOf(data)).toBe(expected);
+  });
+
+  test.each([
+    ["nginx:1.29", "nginx:1.29"],
+    ["linuxserver/sonarr:latest", "linuxserver/sonarr:latest"],
+    ["ghcr.io/a/server:latest", "a/server:latest"],
+    ["registry.example.com/group/team/app:1.2", "team/app:1.2"],
+    ["registry.example.com/app:1.2", "app:1.2"],
+    ["localhost:5000/app:1.2", "app:1.2"],
+    ["localhost/app:1.2", "app:1.2"],
+    ["ghcr.io/a/server:1.2@sha256:0123abcd", "a/server:1.2"],
+  ])("shortens the image %s to %s", (image, expected) => {
+    expect(
+      preheaderOf({ type: "DeploymentAutoUpdated", data: { ...stack, image } }),
+    ).toBe(`Updated to ${expected} on nas`);
+  });
+
+  test("names an image once when services share it", () => {
+    const image = "ghcr.io/a/server:latest";
+    expect(
+      preheaderOf({
+        type: "StackAutoUpdated",
+        data: { ...stack, images: [image, image, "ghcr.io/b/server:latest"] },
+      }),
+    ).toBe("Updated a/server:latest and b/server:latest on nas");
+  });
+
+  test.each(["😀", "👩‍👩‍👧"])("doesn't cut %s in half", (emoji) => {
+    const message = `${"x".repeat(148)}${emoji}${"x".repeat(50)}`;
+    const { subject, preheader } = formatAlert(
+      makeAlert({ data: { type: "Custom", data: { message } } }),
+    );
+    expect(subject).toBe(`[WARNING] ${"x".repeat(148)}…`);
+    expect(preheader).toBe(`${"x".repeat(148)}…`);
+  });
+
+  test("says that a resolved alert has recovered", () => {
+    expect(
+      preheaderOf(
+        { type: "StackUnhealthy", data: { ...stack, services: ["sonarr"] } },
+        { resolved: true, level: "OK" as Types.SeverityLevel },
+      ),
+    ).toBe("Stack media is healthy again on nas");
+  });
+
+  test("has the current usage when a disk alert is resolved", () => {
+    expect(
+      preheaderOf(
+        {
+          type: "ServerDisk",
+          data: { ...server, path: "/data", used_gb: 500, total_gb: 1000 },
+        },
+        { resolved: true, level: "OK" as Types.SeverityLevel },
+      ),
+    ).toBe("50.0% of /data used on nas (500.0 GB / 1000.0 GB)");
+  });
+
+  test.each<[string, string, string | undefined, string]>([
+    ["the details", "Backup failed", "Disk is full", "Disk is full"],
+    [
+      "the rest of the message and the details",
+      "\nBackup failed\n\nDisk is full",
+      "Free: 0 GB",
+      "Disk is full Free: 0 GB",
+    ],
+    ["the message without more", "Backup failed", undefined, "Backup failed"],
+    ["the details without a message", " ", "Disk is full", "Disk is full"],
+  ])("of a custom alert is %s", (_, message, details, expected) => {
+    expect(preheaderOf({ type: "Custom", data: { message, details } })).toBe(
+      expected,
+    );
+  });
+});
