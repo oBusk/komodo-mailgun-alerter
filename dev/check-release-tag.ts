@@ -1,4 +1,4 @@
-import { version } from "../package.json";
+import { version as packageVersion } from "../package.json";
 
 /** Matches a test version, such as `v0.5.0-rc.1` */
 const TEST_VERSION_TAG = /^v\d+\.\d+\.\d+-/;
@@ -20,7 +20,7 @@ if (import.meta.main) {
   const [tag] = process.argv.slice(2);
   if (!tag) throw new Error("Usage: bun dev/check-release-tag.ts <tag>");
 
-  const error = checkReleaseTag(tag, version);
+  const error = checkReleaseTag(tag, packageVersion);
   if (error) {
     console.error(error);
     process.exit(1);
