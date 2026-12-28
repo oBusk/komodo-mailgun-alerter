@@ -931,7 +931,7 @@ describe("preheader", () => {
       },
     ],
     [
-      "New image for sonarr on nas: sonarr:latest",
+      "New image for sonarr on nas: linuxserver/sonarr:latest",
       {
         type: "StackImageUpdateAvailable",
         data: {
@@ -942,7 +942,7 @@ describe("preheader", () => {
       },
     ],
     [
-      "Updated sonarr:latest and radarr:latest on nas",
+      "Updated linuxserver/sonarr:latest and linuxserver/radarr:latest on nas",
       {
         type: "StackAutoUpdated",
         data: {
@@ -958,14 +958,38 @@ describe("preheader", () => {
     expect(preheaderOf(data)).toBe(expected);
   });
 
-  test("names an image once, without its registry or digest", () => {
-    const image = "localhost:5000/team/app:1.2@sha256:0123abcd";
+  test.each([
+    ["nginx:1.29", "nginx:1.29"],
+    ["linuxserver/sonarr:latest", "linuxserver/sonarr:latest"],
+    ["ghcr.io/a/server:latest", "a/server:latest"],
+    ["registry.example.com/group/team/app:1.2", "team/app:1.2"],
+    ["registry.example.com/app:1.2", "app:1.2"],
+    ["localhost:5000/app:1.2", "app:1.2"],
+    ["localhost/app:1.2", "app:1.2"],
+    ["ghcr.io/a/server:1.2@sha256:0123abcd", "a/server:1.2"],
+  ])("shortens the image %s to %s", (image, expected) => {
+    expect(
+      preheaderOf({ type: "DeploymentAutoUpdated", data: { ...stack, image } }),
+    ).toBe(`Updated to ${expected} on nas`);
+  });
+
+  test("names an image once when services share it", () => {
+    const image = "ghcr.io/a/server:latest";
     expect(
       preheaderOf({
         type: "StackAutoUpdated",
-        data: { ...stack, images: [image, image] },
+        data: { ...stack, images: [image, image, "ghcr.io/b/server:latest"] },
       }),
-    ).toBe("Updated app:1.2 on nas");
+    ).toBe("Updated a/server:latest and b/server:latest on nas");
+  });
+
+  test.each(["😀", "👩‍👩‍👧"])("doesn't cut %s in half", (emoji) => {
+    const message = `${"x".repeat(148)}${emoji}${"x".repeat(50)}`;
+    const { subject, preheader } = formatAlert(
+      makeAlert({ data: { type: "Custom", data: { message } } }),
+    );
+    expect(subject).toBe(`[WARNING] ${"x".repeat(148)}…`);
+    expect(preheader).toBe(`${"x".repeat(148)}…`);
   });
 
   test("says that a resolved alert has recovered", () => {

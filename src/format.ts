@@ -67,7 +67,13 @@ const maxLineLength = 150;
 
 function shorten(line: string): string {
   if (line.length <= maxLineLength) return line;
-  return `${line.slice(0, maxLineLength - 1)}…`;
+  let start = "";
+  // Whole characters, because slice can cut an emoji in half
+  for (const { segment } of new Intl.Segmenter().segment(line)) {
+    if (start.length + segment.length >= maxLineLength) break;
+    start += segment;
+  }
+  return `${start}…`;
 }
 
 /** The first line of a custom alert's message, shortened if it is very long. */
@@ -420,9 +426,14 @@ function formatList(items: Iterable<string>): string {
   return new Intl.ListFormat("en-GB").format(items);
 }
 
-/** `lscr.io/linuxserver/sonarr:latest@sha256:…` becomes `sonarr:latest`. */
+/** `lscr.io/linuxserver/sonarr:latest@sha256:…` becomes `linuxserver/sonarr:latest`. */
 function shortImageName(image: string): string {
-  return image.replace(/@.*$/, "").replace(/^.*\//, "");
+  const [first = "", ...rest] = image.replace(/@.*$/, "").split("/");
+  // Docker tells a registry from an owner in the same way
+  const hasRegistry =
+    rest.length > 0 && (/[.:]/.test(first) || first === "localhost");
+  const segments = hasRegistry ? rest : [first, ...rest];
+  return segments.slice(-2).join("/");
 }
 
 function resourcePath({ type, id }: Types.ResourceTarget): string {
