@@ -1,0 +1,4 @@
+{
+  "name": "typescript-lsp",
+  "description": "TypeScript language server from the repo's own TypeScript (tsc --lsp)"
+}
