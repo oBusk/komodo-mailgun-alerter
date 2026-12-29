@@ -5,7 +5,7 @@ node_modules
 .env
 .env.*
 !.env.example
-*.test.ts
+**/*.test.*
 *.md
 lefthook.yml
 .editorconfig

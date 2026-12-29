@@ -7,11 +7,11 @@
       "dependencies": {
         "@kitajs/html": "^4.2.13",
         "email-addresses": "^5.0.0",
-        "komodo_client": "^2.4.0",
       },
       "devDependencies": {
         "@kitajs/ts-html-plugin": "^4.1.4",
         "@types/bun": "1.5.0",
+        "komodo_client": "^2.4.0",
         "lefthook": "^2.3.3",
         "prettier": "^3.10.3",
         "typescript": "^6.0.3",
