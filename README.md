@@ -18,6 +18,44 @@ Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have b
 
 The Mailgun alerter doesn't start if a required variable is missing, if the API key, a URL or the port is invalid, or if any value has a Komodo variable that wasn't filled in, such as `[[MAILGUN_API_KEY]]`. The container's log says which one.
 
+### Secrets from files
+
+From 0.5.0, the API key and the alerter secret can be read from files, such as [Docker secrets](https://docs.docker.com/compose/how-tos/use-secrets/). Set `MAILGUN_API_KEY_FILE` and `MAILGUN_ALERTER_SECRET_FILE` to the absolute paths of the files, and don't set `MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` as well. Whitespace and line breaks around the value are ignored.
+
+```yaml
+services:
+  komodo-mailgun-alerter:
+    image: ghcr.io/obusk/komodo-mailgun-alerter:0.5
+    restart: unless-stopped
+    environment:
+      MAILGUN_API_KEY_FILE: /run/secrets/mailgun_api_key
+      MAILGUN_ALERTER_SECRET_FILE: /run/secrets/mailgun_alerter_secret
+      MAILGUN_DOMAIN: mg.example.com
+      MAILGUN_FROM: Komodo Alerts <alerts@mg.example.com>
+      # MAILGUN_URL: https://api.eu.mailgun.net
+      KOMODO_URL: https://komodo.example.com
+    secrets:
+      - mailgun_api_key
+      - mailgun_alerter_secret
+    networks:
+      - komodo
+
+secrets:
+  mailgun_api_key:
+    file: /etc/komodo-mailgun-alerter/mailgun_api_key
+  mailgun_alerter_secret:
+    file: /etc/komodo-mailgun-alerter/mailgun_alerter_secret
+
+networks:
+  komodo:
+    name: <komodo-network>
+    external: true
+```
+
+The files are on the host, and must be readable by the container's user, which has uid 1000: `sudo chown 1000 <file> && sudo chmod 400 <file>`.
+
+The Alerter URL in Komodo has the same secret, so `MAILGUN_ALERTER_SECRET` must still be a variable in Komodo.
+
 ## Setup
 
 ### 1. Deploy the Mailgun alerter
