@@ -104,7 +104,7 @@ function parseRecipients(url: string): string[] | null {
   // A "+" in a query string normally means a space, but in an email address it
   // is far more likely to be a plus
   const query = new URL(url).search.replaceAll("+", "%2B");
-  // Not its parseAddressList, as that leaves out the original text
+  // Not the package's parseAddressList, as that leaves out the original text
   const list = emailAddresses({
     input: new URLSearchParams(query).get("to") ?? "",
     // Allows names such as "Åsa Öberg"
