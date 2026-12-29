@@ -2,5 +2,6 @@ pre-commit:
   parallel: true
   commands:
     format:
-      run: bun fmt --ignore-unknown {staged_files}
+      # A staged symlink counts as an unmatched pattern
+      run: bun fmt --ignore-unknown --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
