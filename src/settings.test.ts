@@ -260,7 +260,7 @@ describe.each([
   test.skipIf(process.getuid?.() === 0)(
     "refuses a file it has no permission to read",
     () => {
-      const path = join(directory, "private");
+      const path = join(directory, `${name}-private`);
       writeFileSync(path, "from-file");
       chmodSync(path, 0o000);
 
