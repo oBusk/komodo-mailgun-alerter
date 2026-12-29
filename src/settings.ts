@@ -71,6 +71,7 @@ function readSecretFile(path: string, fileVariable: string): string {
   } catch (err) {
     throw new Error(
       `Could not read ${path}, set in ${fileVariable}: ${(err as Error).message}`,
+      { cause: err },
     );
   }
   if (!content) throw new Error(`${path}, set in ${fileVariable}, is empty.`);
