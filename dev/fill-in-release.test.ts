@@ -88,6 +88,8 @@ beforeEach(() => {
       "/repos/oBusk/komodo-mailgun-alerter/releases/:id": {
         PATCH: async (req) => {
           const release = releases.find(({ id }) => id === +req.params.id);
+          // GitHub removes the tag from a draft if the request leaves it out
+          if (release!.draft) release!.tag_name = "untagged-1a2b3c";
           Object.assign(release!, await req.json());
           writes.push(`update ${req.params.id}`);
           return Response.json(release);

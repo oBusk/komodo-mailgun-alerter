@@ -93,7 +93,11 @@ export async function fillInRelease({
     return `Created a draft release for ${tag}`;
   }
   if (newText === text) return `The release for ${tag} is already filled in`;
-  await request("PATCH", `${api}/releases/${release.id}`, { body: newText });
+  await request("PATCH", `${api}/releases/${release.id}`, {
+    // GitHub removes the tag from a draft if this is left out
+    tag_name: tag,
+    body: newText,
+  });
   return `Filled in the release for ${tag}`;
 }
 
