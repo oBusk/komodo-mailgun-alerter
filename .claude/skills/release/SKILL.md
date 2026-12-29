@@ -9,13 +9,13 @@ disable-model-invocation: true
 
 The version to release: $ARGUMENTS
 
-A version with a suffix, such as `0.5.0-rc.1`, is a **test version**. Any other is a **final version**. If no version is given, suggest one after step 1 and ask.
+A version with a suffix, such as `0.5.0-rc.1`, is a **test version**. Any other is a **final version**. If no version is filled in above, take it from the user's request. If it isn't there either, suggest one after step 1 and ask.
 
 Use `gh api` for GitHub, as it works both in cloud sessions and on the user's machine.
 
 ## 1. Collect the changes
 
-The previous version is the highest final version below this one, also when this is a test version. Take it from the tags, as older versions have no GitHub release.
+The previous version is the highest final version below this one that has an image, also when this is a test version. Take it from the tags, as older versions have no GitHub release, and skip one whose `publish.yml` run failed, such as `v0.2.1`: nobody could install it.
 
 List every commit in `repos/{owner}/{repo}/compare/v<previous>...main`, and find its pull request with `repos/{owner}/{repo}/commits/<sha>/pulls`. A commit without one is a direct commit.
 
@@ -31,29 +31,31 @@ Done when each commit is on your list with its pull request or as a direct commi
 
 ## 2. Check the README
 
+Skip steps 2 and 3 for a test version, which can be published before the version changes (`dev/check-release-tag.ts`).
+
 Search the README for version numbers: image tags, and text such as "from 0.4". Each one should be right for someone who installs the new version.
 
 Done when you know for each one whether it stays or changes.
 
 ## 3. Open the version pull request
 
-Skip this for a test version, which can be published before the version changes (`dev/check-release-tag.ts`).
-
 Open a pull request named `v<version>` that changes the version in `package.json` and what step 2 found. Then wait for the user to merge it.
 
-Done when it's merged. If `main` got other commits since step 1, do steps 1 and 2 for those too.
+Done when it's merged.
 
 ## 4. Write the notes
 
-The **release commit** is the latest commit on `main`. Write the notes in a file, in the style of an earlier release: `v0.4.0` for a final version, `v0.4.0-rc.1` for a test version.
+Pick the **release commit**: the latest commit on `main` now, by its full SHA. Use this one from here on, also if `main` moves. If it has commits that aren't on your list from step 1, do the steps so far for those too.
+
+Write the notes in a file, in the style of `v0.4.0`. A test version also starts by saying what it is, as `v0.4.0-rc.1` does, but with the image linked as in `v0.4.0`.
 
 ```sh
 gh api repos/{owner}/{repo}/releases/tags/v0.4.0 --jq .body
 ```
 
-Describe the difference between the previous version and the release commit, not the steps in between: something that was added and then renamed is one change, with the final name. Check names, examples and upgrade steps against the code and README at both ends.
+Describe the difference between the previous version and the release commit, not the steps in between: something that was added and then renamed is one change, with the final name.
 
-Done when someone on the previous version can upgrade with only the notes and the README.
+Done when each name, example and upgrade step in the notes is checked against the code and README at both ends.
 
 ## 5. Check for gaps
 
@@ -86,7 +88,7 @@ Done when the release is published and its tag is on the release commit.
 
 ## 7. Check the image
 
-Wait for the tag's run of `publish.yml`. If it failed by chance, run it again. If it needs a fix, that takes a new version.
+Wait for the tag's run of `publish.yml`. If it failed by chance, run it again. If it needs a fix, that takes a new version, and the notes point to an image that doesn't exist. Tell the user, and suggest a warning on top of the notes and marking the previous release as the latest again.
 
 Look at each tag that `publish.yml` gives this version, and at `:latest`:
 
