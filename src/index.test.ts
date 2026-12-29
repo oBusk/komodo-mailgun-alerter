@@ -167,7 +167,11 @@ test.each([
 // How "to" is read is tested in recipients.test.ts
 test.each([
   ["missing", "", 'Missing "to"'],
-  ["a list with an unclosed quote", '?to="Doe, Alice <a@example.com>', "quote"],
+  [
+    "a list with an unclosed quote",
+    '?to="Doe, Alice <a@example.com>',
+    "Quotes",
+  ],
 ])('answers 400 when "to" is %s', async (_, query, message) => {
   const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 

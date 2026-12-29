@@ -47,6 +47,16 @@ test.each([
     ['Alice "Al" Doe <alice@example.com>'],
   ],
   [
+    "quotes next to other characters",
+    'Ops ("on-call") <ops@example.com>,"Al"Doe <al@example.com>',
+    ['Ops ("on-call") <ops@example.com>', '"Al"Doe <al@example.com>'],
+  ],
+  [
+    "an address as a quoted name",
+    '"a@example.com" <a@example.com>,b@example.com',
+    ['"a@example.com" <a@example.com>', "b@example.com"],
+  ],
+  [
     "a list with empty entries",
     ",a@example.com, ,b@example.com,",
     ["a@example.com", "b@example.com"],
@@ -75,6 +85,14 @@ test.each([
     'Alice" <a@example.com>, Bob" <b@example.com>',
   ],
   [
+    "is missing between two names",
+    '"Alice <a@example.com>, Bob" <b@example.com>',
+  ],
+  [
+    "is around several recipients",
+    'a@example.com," b@example.com, c@example.com "',
+  ],
+  [
     "is escaped where the name should end",
     String.raw`"Doe, Alice\" <a@example.com>,b@example.com`,
   ],
@@ -83,5 +101,5 @@ test.each([
     String.raw`Alice \"Al, Bob\" <b@example.com>`,
   ],
 ])("refuses a list where a quote %s", (_, to) => {
-  expect(() => parse(to)).toThrow("quote");
+  expect(() => parse(to)).toThrow("Quotes");
 });

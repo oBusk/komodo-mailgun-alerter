@@ -1,21 +1,25 @@
-// Text in quotes, where a backslash escapes the next character. The quotes can't
-// be in the middle of a word, as a quote that isn't closed would then pair up
-// with the next recipient's, and make one recipient of the two.
-const QUOTED = /(?<![^\s,<])"(?:\\.|[^"\\])*"(?![^\s,<@])/g;
+// Text in quotes, where a backslash escapes the next character
+const QUOTED = /"(?:\\.|[^"\\])*"/g;
 const RECIPIENT = new RegExp(`(?:${QUOTED.source}|[^,])+`, "g");
 
 /**
  * Reads the recipients in the `to` parameter, which are separated by commas.
- * Throws an error that says what is wrong if there are none or a quote is.
+ * Throws an error that says what is wrong if there are none or quotes are missing.
  */
 export function parseRecipients(url: string): string[] {
   // A "+" in a query string normally means a space, but in an email address it
   // is far more likely to be a plus
   const query = new URL(url).search.replaceAll("+", "%2B");
   const to = new URLSearchParams(query).get("to") ?? "";
-  if (to.replace(QUOTED, "").includes('"')) {
+  const unclosed = to.replace(QUOTED, "").includes('"');
+  // With two quotes missing, the others can pair up around a whole recipient,
+  // which would then be part of the next one's name and get no email
+  const aroundRecipient = to
+    .match(QUOTED)
+    ?.some((quoted) => quoted.includes(",") && quoted.includes("@"));
+  if (unclosed || aroundRecipient) {
     throw new Error(
-      'Each quote in "to" must be closed and can\'t be in the middle of a word. Write a quote inside a quoted name as \\".',
+      'Quotes in "to" must be closed, and can\'t have both a comma and an @ between them',
     );
   }
   const recipients = (to.match(RECIPIENT) ?? [])
