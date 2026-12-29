@@ -1,7 +1,13 @@
 pre-commit:
-  parallel: true
+  # Not in parallel, as format can rewrite the files that xss-scan reads
   commands:
     format:
+      priority: 1
       # A staged symlink counts as an unmatched pattern
       run: bun fmt --ignore-unknown --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
+    xss-scan:
+      priority: 2
+      # Also .ts, as a changed type can make text in the template unsafe
+      glob: "*.{ts,tsx}"
+      run: bun run xss-scan
