@@ -1,7 +1,9 @@
 import { version as packageVersion } from "../package.json";
 
 /** Matches a test version, such as `v0.5.0-rc.1` */
-const TEST_VERSION_TAG = /^v\d+\.\d+\.\d+-/;
+export function isTestVersion(tag: string): boolean {
+  return /^v\d+\.\d+\.\d+-/.test(tag);
+}
 
 /**
  * Returns why the tag can't be released, or undefined if it can. Test versions
@@ -12,7 +14,7 @@ export function checkReleaseTag(
   tag: string,
   version: string,
 ): string | undefined {
-  if (tag === `v${version}` || TEST_VERSION_TAG.test(tag)) return undefined;
+  if (tag === `v${version}` || isTestVersion(tag)) return undefined;
   return `Tag ${tag} doesn't match version ${version} in package.json`;
 }
 
