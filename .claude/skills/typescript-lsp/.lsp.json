@@ -1,0 +1,24 @@
+{
+  "typescript": {
+    "command": "bun",
+    "args": [
+      "--cwd=${CLAUDE_PROJECT_DIR}",
+      "x",
+      "--no-install",
+      "tsc",
+      "--lsp",
+      "--stdio"
+    ],
+    "workspaceFolder": "${CLAUDE_PROJECT_DIR}",
+    "extensionToLanguage": {
+      ".ts": "typescript",
+      ".mts": "typescript",
+      ".cts": "typescript",
+      ".tsx": "typescriptreact",
+      ".js": "javascript",
+      ".mjs": "javascript",
+      ".cjs": "javascript",
+      ".jsx": "javascriptreact"
+    }
+  }
+}

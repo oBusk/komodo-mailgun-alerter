@@ -205,7 +205,7 @@ If the Mailgun alerter doesn't share a Docker network with Komodo Core, remove b
 bun install
 bun dev        # start with --watch
 bun test
-bun lint
+bun run lint
 bun run typecheck
 bun run xss-scan  # finds unescaped text in the email template, needs Node.js 22 or later
 bun preview    # email template preview at http://localhost:3001

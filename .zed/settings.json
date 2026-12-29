@@ -1,0 +1,31 @@
+// Project settings for Zed. Needs these extensions:
+// - Oxc: https://zed.dev/extensions/oxc
+// - TypeScript Language Server: https://zed.dev/extensions/tsgo
+{
+  // Files that oxlint doesn't lint are only formatted.
+  "formatter": [
+    { "code_action": "source.fixAll.oxc" },
+    { "language_server": { "name": "oxfmt" } }
+  ],
+  "lsp": {
+    // The extension would download its own TypeScript, so point it to the project's.
+    "typescript-ls": {
+      "binary": {
+        "path": "bun",
+        "arguments": ["x", "--no-install", "tsc", "--lsp", "--stdio"]
+      }
+    }
+  },
+  // Without "...", no other language server starts.
+  "languages": {
+    "TypeScript": {
+      "language_servers": ["typescript-ls", "oxlint", "oxfmt"]
+    },
+    "TSX": {
+      "language_servers": ["typescript-ls", "oxlint", "oxfmt"]
+    },
+    "JavaScript": {
+      "language_servers": ["typescript-ls", "oxlint", "oxfmt"]
+    }
+  }
+}

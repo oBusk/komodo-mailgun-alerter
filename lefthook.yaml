@@ -3,8 +3,8 @@ pre-commit:
   commands:
     format:
       priority: 1
-      # A staged symlink counts as an unmatched pattern
-      run: bun fmt --ignore-unknown --no-error-on-unmatched-pattern {staged_files}
+      # Staged files can all be ones that oxfmt skips
+      run: bun x oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     xss-scan:
       priority: 2
