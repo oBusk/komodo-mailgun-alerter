@@ -22,4 +22,8 @@ COPY src/ ./src/
 USER bun
 EXPOSE 8080
 
+# The start interval, which makes a new container healthy at once, needs Docker 25
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=1s --retries=3 \
+    CMD ["bun", "src/health-check.ts"]
+
 CMD ["bun", "src/index.ts"]
