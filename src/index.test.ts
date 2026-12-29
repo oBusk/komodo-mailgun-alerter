@@ -175,18 +175,18 @@ test.each([
 });
 
 test.each([
-  ["missing", "", 'Missing "to"'],
-  ["not a valid list", '?to="Doe, Alice <a@example.com>', "not a valid"],
+  ["missing", ""],
+  ["not a valid list", '?to="Doe, Alice <a@example.com>'],
   // Is one entry with several addresses, so it can't be sent as one recipient
-  ["a group", "?to=Ops: a@example.com, b@example.com;", "not a valid"],
-])('answers 400 when "to" is %s', async (_, query, message) => {
+  ["a group", "?to=Ops: a@example.com, b@example.com;"],
+])('answers 400 when "to" is %s', async (_, query) => {
   const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 
   const response = await post(`http://komodo:${SECRET}@${host}/${query}`);
 
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
-    error: expect.stringContaining(message),
+    error: 'Missing or invalid "to" query parameter',
   });
   expect(mailgunRequests).toEqual([]);
 });

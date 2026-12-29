@@ -34,17 +34,10 @@ const server = Bun.serve({
         const unauthorized = checkAuth(req);
         if (unauthorized) return unauthorized;
 
-        const to = readTo(req.url);
+        const to = parseRecipients(req.url);
         if (!to) {
           return Response.json(
-            { error: 'Missing "to" query parameter' },
-            { status: 400 },
-          );
-        }
-        const recipients = parseRecipients(to);
-        if (!recipients) {
-          return Response.json(
-            { error: 'The "to" query parameter is not a valid recipient list' },
+            { error: 'Missing or invalid "to" query parameter' },
             { status: 400 },
           );
         }
@@ -73,7 +66,7 @@ const server = Bun.serve({
         try {
           await mailgunClient.send({
             from: settings.mailgunFrom,
-            to: recipients,
+            to,
             ...email,
           });
         } catch (err) {
@@ -107,18 +100,13 @@ process.on("SIGTERM", async () => {
   process.exit(0);
 });
 
-function readTo(url: string): string | null {
+function parseRecipients(url: string): string[] | null {
   // A "+" in a query string normally means a space, but in an email address it
   // is far more likely to be a plus
   const query = new URL(url).search.replaceAll("+", "%2B");
-  return new URLSearchParams(query).get("to");
-}
-
-/** Splits a list of recipients, each kept as written, or `null` if it's invalid. */
-function parseRecipients(to: string): string[] | null {
   // Not its parseAddressList, as that leaves out the original text
   const list = emailAddresses({
-    input: to,
+    input: new URLSearchParams(query).get("to") ?? "",
     // Allows names such as "Åsa Öberg"
     rfc6532: true,
     // Refuses groups, such as "Ops: a@example.com, b@example.com;"
