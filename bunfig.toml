@@ -1,2 +1,24 @@
 [install]
 minimumReleaseAge = "3d"
+
+[lint]
+# Finds promises that nobody awaits, which could lose an alert
+typeAware = true
+# Nobody reads the warnings of a run that passes
+maxWarnings = 0
+
+[lint.rules]
+# Without "await", a "try" doesn't catch the error of a returned promise
+"@typescript-eslint/return-await" = ["error", "error-handling-correctness-only"]
+# Komodo's enums are only imported as types, to not load its client at runtime
+"@typescript-eslint/no-unsafe-enum-comparison" = "off"
+# Values that Komodo adds later are logged after "satisfies never"
+"@typescript-eslint/restrict-template-expressions" = [
+  "error",
+  { allowNever = true },
+]
+
+[[lint.overrides]]
+files = ["*.test.ts"]
+# Matchers such as expect.stringContaining() have the type "any"
+rules = { "@typescript-eslint/no-unsafe-assignment" = "off" }
