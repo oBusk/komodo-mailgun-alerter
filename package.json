@@ -26,21 +26,21 @@
     "preview": "bun --preload ./dev/preload.ts --watch dev/preview.ts",
     "start": "bun src/index.ts",
     "test": "bun test --pass-with-no-tests",
-    "typecheck": "tsc --noEmit",
-    "xss-scan": "xss-scan",
+    "typecheck": "bun check",
+    "xss-scan": "KITA_HTML_SKIP_NEW_VERSION_CHECK=true kita-html check",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
     "prepare": "lefthook install"
   },
   "devDependencies": {
-    "@kitajs/ts-html-plugin": "^4.1.4",
+    "@kitajs/html-cli": "^5.0.0",
     "@types/bun": "1.5.0",
     "komodo_client": "^2.4.0",
     "lefthook": "^2.3.3",
-    "typescript": "^6.0.3"
+    "typescript": "7.1.2"
   },
   "dependencies": {
-    "@kitajs/html": "^4.2.13",
+    "@kitajs/html": "^5.0.3",
     "email-addresses": "^5.0.0"
   }
 }
