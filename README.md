@@ -83,7 +83,7 @@ Names and `+` addresses work as they are:
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=Ops Team <ops+alerts@example.com>
 ```
 
-A name with a comma needs quotes. Write a quote inside such a name as `\"`:
+A name with a comma, or another special character such as `[` or `:`, needs quotes. Write a quote inside such a name as `\"`:
 
 ```
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to="Doe, Alice" <alice@example.com>,bob@example.com

@@ -1,3 +1,4 @@
+import emailAddresses from "email-addresses";
 import type { Types } from "komodo_client";
 import { createAuthCheck } from "./auth.ts";
 import { type FormattedAlert, formatAlert } from "./format.ts";
@@ -6,7 +7,6 @@ import {
   MailgunError,
   type MailgunErrorReason,
 } from "./mailgun.ts";
-import { parseRecipients } from "./recipients.ts";
 import { readSettings } from "./settings.ts";
 
 const settings = readSettings(process.env);
@@ -34,12 +34,17 @@ const server = Bun.serve({
         const unauthorized = checkAuth(req);
         if (unauthorized) return unauthorized;
 
-        let to: string[];
-        try {
-          to = parseRecipients(req.url);
-        } catch (err) {
+        const to = readTo(req.url);
+        if (!to) {
           return Response.json(
-            { error: (err as Error).message },
+            { error: 'Missing "to" query parameter' },
+            { status: 400 },
+          );
+        }
+        const recipients = parseRecipients(to);
+        if (!recipients) {
+          return Response.json(
+            { error: 'The "to" query parameter is not a valid recipient list' },
             { status: 400 },
           );
         }
@@ -68,7 +73,7 @@ const server = Bun.serve({
         try {
           await mailgunClient.send({
             from: settings.mailgunFrom,
-            to,
+            to: recipients,
             ...email,
           });
         } catch (err) {
@@ -101,3 +106,23 @@ process.on("SIGTERM", async () => {
   await server.stop();
   process.exit(0);
 });
+
+function readTo(url: string): string | null {
+  // A "+" in a query string normally means a space, but in an email address it
+  // is far more likely to be a plus
+  const query = new URL(url).search.replaceAll("+", "%2B");
+  return new URLSearchParams(query).get("to");
+}
+
+/** Splits a list of recipients, each kept as written, or `null` if it's invalid. */
+function parseRecipients(to: string): string[] | null {
+  // Not its parseAddressList, as that leaves out the original text
+  const list = emailAddresses({
+    input: to,
+    // Allows names such as "Åsa Öberg"
+    rfc6532: true,
+    // Refuses groups, such as "Ops: a@example.com, b@example.com;"
+    startAt: "mailbox-list",
+  });
+  return list?.addresses.map(({ node }) => node!.tokens.trim()) ?? null;
+}

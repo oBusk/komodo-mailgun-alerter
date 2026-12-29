@@ -148,6 +148,16 @@ test.each([
     '"Doe, Alice" <alice@example.com>,b@example.com',
     ['"Doe, Alice" <alice@example.com>', "b@example.com"],
   ],
+  [
+    "an escaped quote in the name",
+    String.raw`"Doe \", Alice" <alice@example.com>, b@example.com`,
+    [String.raw`"Doe \", Alice" <alice@example.com>`, "b@example.com"],
+  ],
+  [
+    "a non-ASCII name and a comment",
+    "Åsa Öberg (Ops, on-call) <asa@example.com>",
+    ["Åsa Öberg (Ops, on-call) <asa@example.com>"],
+  ],
 ])("sends to an address with %s", async (_, to, expected) => {
   let recipients: unknown;
   mailgun.reload({
@@ -164,14 +174,11 @@ test.each([
   expect(recipients).toEqual(expected);
 });
 
-// How "to" is read is tested in recipients.test.ts
 test.each([
   ["missing", "", 'Missing "to"'],
-  [
-    "a list with an unclosed quote",
-    '?to="Doe, Alice <a@example.com>',
-    "Quotes",
-  ],
+  ["not a valid list", '?to="Doe, Alice <a@example.com>', "not a valid"],
+  // Is one entry with several addresses, so it can't be sent as one recipient
+  ["a group", "?to=Ops: a@example.com, b@example.com;", "not a valid"],
 ])('answers 400 when "to" is %s', async (_, query, message) => {
   const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
 
