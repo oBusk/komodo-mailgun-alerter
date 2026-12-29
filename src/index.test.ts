@@ -178,7 +178,9 @@ test.each([
   const response = await post(`http://komodo:${SECRET}@${host}/${query}`);
 
   expect(response.status).toBe(400);
-  expect(await response.text()).toContain(message.replaceAll('"', '\\"'));
+  expect(await response.json()).toEqual({
+    error: expect.stringContaining(message),
+  });
   expect(mailgunRequests).toEqual([]);
 });
 

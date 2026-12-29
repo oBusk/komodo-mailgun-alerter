@@ -153,7 +153,7 @@ type = "Custom"
 url = "http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com"
 ```
 
-If a recipient has quotes, put the `url` in single quotes instead of double quotes.
+If a recipient has quotes, write the `url` between `'''` instead of `"`.
 
 ## Environment Variables
 
