@@ -1,5 +1,8 @@
 # komodo-mailgun-alerter
 
+[![Image version](https://img.shields.io/github/v/release/oBusk/komodo-mailgun-alerter?label=ghcr.io&logo=docker&logoColor=white)](https://github.com/oBusk/komodo-mailgun-alerter/pkgs/container/komodo-mailgun-alerter)
+[![CI](https://github.com/oBusk/komodo-mailgun-alerter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oBusk/komodo-mailgun-alerter/actions/workflows/ci.yml)
+
 Emails alerts from [Komodo](https://komo.do/) via [Mailgun](https://www.mailgun.com/). An Alerter in Komodo sends its alerts to this service, the Mailgun alerter.
 
 Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have breaking changes. Use a tag like `:0.4` rather than `:latest`, and read the [release notes](https://github.com/oBusk/komodo-mailgun-alerter/releases) before you change it.
