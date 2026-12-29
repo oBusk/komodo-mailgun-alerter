@@ -57,6 +57,8 @@ MAILGUN_ALERTER_SECRET=[[MAILGUN_ALERTER_SECRET]]
 KOMODO_URL=https://komodo.example.com
 ```
 
+From 0.5.0, the image has a health check, so Docker and Komodo show the container as unhealthy when the Mailgun alerter doesn't respond. It doesn't check that Mailgun works.
+
 ### 2. Create the Alerter in Komodo
 
 Create a new **Alerter** resource with endpoint type **Custom** and set the URL to the Mailgun alerter's address, with `MAILGUN_ALERTER_SECRET` as the password:

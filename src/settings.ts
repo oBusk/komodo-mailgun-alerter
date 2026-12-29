@@ -26,7 +26,7 @@ export function readSettings(env: Env): Settings {
     ),
     mailgunUrl: readApiUrl(env, "MAILGUN_URL"),
     komodoUrl: readUrl(env, "KOMODO_URL"),
-    port: readPort(env, "PORT"),
+    port: readPort(env),
   };
 }
 
@@ -76,7 +76,9 @@ function readUrl(env: Env, name: string): string | undefined {
   return url.href;
 }
 
-function readPort(env: Env, name: string): number {
+/** Reads only the port, for the health check, which needs no other setting. */
+export function readPort(env: Env): number {
+  const name = "PORT";
   const value = readValue(env, name);
   if (value === undefined) return 8080;
   const port = /^\d+$/.test(value.trim()) ? Number(value) : 0;
