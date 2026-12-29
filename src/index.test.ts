@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Runs the real server as a subprocess, against a fake Mailgun.
 
@@ -93,6 +96,33 @@ test("sends when the URL has the right secret", async () => {
 
   expect(response.status).toBe(200);
   expect(mailgunRequests).toEqual(["/v3/mg.example.com/messages"]);
+});
+
+test("sends when the API key and the secret are in files", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "alerter-"));
+  const apiKeyFile = join(directory, "api-key");
+  const secretFile = join(directory, "secret");
+  await Bun.write(apiKeyFile, "key-from-file\n");
+  await Bun.write(secretFile, `${SECRET}\n`);
+  let authorization: string | null = null;
+  mailgun.reload({
+    fetch(req) {
+      authorization = req.headers.get("authorization");
+      return Response.json({ id: "<1@mg.example.com>", message: "Queued." });
+    },
+  });
+
+  const host = await start({
+    MAILGUN_API_KEY: "",
+    MAILGUN_API_KEY_FILE: apiKeyFile,
+    MAILGUN_ALERTER_SECRET_FILE: secretFile,
+  }).finally(() => rmSync(directory, { recursive: true }));
+  const response = await post(
+    `http://komodo:${SECRET}@${host}/?to=a@example.com`,
+  );
+
+  expect(response.status).toBe(200);
+  expect(authorization!).toBe(`Basic ${btoa("api:key-from-file")}`);
 });
 
 test.each([
@@ -232,6 +262,11 @@ test.each([
     "a Komodo variable is unresolved",
     "MAILGUN_API_KEY",
     "key-secret-[[SUFFIX]]",
+  ],
+  [
+    "the secret is set directly and in a file",
+    "MAILGUN_ALERTER_SECRET_FILE",
+    "/run/secrets/alerter_secret",
   ],
 ])("refuses to start when %s", async (_, name, value) => {
   const error = await start({

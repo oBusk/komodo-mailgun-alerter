@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { readSettings } from "./settings.ts";
 
 const required = {
@@ -26,6 +29,22 @@ test("reads all settings", () => {
     port: 3000,
   });
 });
+
+let directory: string;
+
+beforeAll(() => {
+  directory = mkdtempSync(join(tmpdir(), "settings-"));
+});
+
+afterAll(() => {
+  rmSync(directory, { recursive: true });
+});
+
+function writeSecret(content: string): string {
+  const path = join(directory, "secret");
+  writeFileSync(path, content);
+  return path;
+}
 
 const missing = [
   ["unset", undefined],
@@ -157,6 +176,147 @@ test.each(["12345", "[[partly", "[single]", " spaces around "])(
     ).toBe(secret);
   },
 );
+
+describe.each([
+  ["MAILGUN_API_KEY", "mailgunApiKey"],
+  ["MAILGUN_ALERTER_SECRET", "alerterSecret"],
+] as const)("%s from a file", (name, key) => {
+  const fileVariable = `${name}_FILE`;
+
+  test.each([
+    "from-file",
+    "from-file\n",
+    "from-file\r\n",
+    "\n\t from-file \n\n",
+  ])("reads %j", (content) => {
+    const path = writeSecret(content);
+
+    const settings = readSettings({
+      ...required,
+      [name]: undefined,
+      [fileVariable]: path,
+    });
+
+    expect(settings[key]).toBe("from-file");
+  });
+
+  test("refuses both the variable and the file", () => {
+    const path = writeSecret("from-file");
+
+    expect(errorFor({ [name]: "from-variable", [fileVariable]: path })).toBe(
+      `Both ${name} and ${fileVariable} are set. Remove one of them.`,
+    );
+  });
+
+  test.each(missing)("uses the file when the variable is %s", (_, value) => {
+    const path = writeSecret("from-file");
+
+    const settings = readSettings({
+      ...required,
+      [name]: value,
+      [fileVariable]: path,
+    });
+
+    expect(settings[key]).toBe("from-file");
+  });
+
+  test.each(missing)("uses the variable when the path is %s", (_, value) => {
+    const settings = readSettings({
+      ...required,
+      [name]: "from-variable",
+      [fileVariable]: value,
+    });
+
+    expect(settings[key]).toBe("from-variable");
+  });
+
+  test("mentions the file when neither is set", () => {
+    expect(errorFor({ [name]: "", [fileVariable]: "" })).toContain(
+      fileVariable,
+    );
+  });
+
+  test("refuses a file that doesn't exist", () => {
+    const path = join(directory, "nope");
+
+    const error = errorFor({ [name]: "", [fileVariable]: path });
+
+    expect(error).toStartWith(
+      `Could not read ${path}, set in ${fileVariable}: `,
+    );
+    expect(error).toContain("no such file");
+  });
+
+  test("refuses a directory", () => {
+    const error = errorFor({ [name]: "", [fileVariable]: directory });
+
+    expect(error).toStartWith(
+      `Could not read ${directory}, set in ${fileVariable}: `,
+    );
+    expect(error).toContain("directory");
+  });
+
+  // Root can read any file
+  test.skipIf(process.getuid?.() === 0)(
+    "refuses a file it has no permission to read",
+    () => {
+      const path = join(directory, `${name}-private`);
+      writeFileSync(path, "from-file");
+      chmodSync(path, 0o000);
+
+      const error = errorFor({ [name]: "", [fileVariable]: path });
+
+      expect(error).toStartWith(
+        `Could not read ${path}, set in ${fileVariable}: `,
+      );
+      expect(error).toContain("permission denied");
+      expect(error).not.toContain("from-file");
+    },
+  );
+
+  test.each(["", " \r\n"])("refuses a file with only %j", (content) => {
+    const path = writeSecret(content);
+
+    expect(errorFor({ [name]: "", [fileVariable]: path })).toBe(
+      `${path}, set in ${fileVariable}, is empty.`,
+    );
+  });
+
+  // Such as the secret itself, so the message leaves it out
+  test.each(["a-secret", "secrets/a-secret"])(
+    "refuses the path %j, which isn't absolute",
+    (path) => {
+      expect(errorFor({ [name]: "", [fileVariable]: path })).toBe(
+        `${fileVariable} must be the absolute path of a file, such as /run/secrets/example.`,
+      );
+    },
+  );
+
+  test("refuses an unresolved Komodo variable in the path", () => {
+    expect(
+      errorFor({
+        [name]: "",
+        [fileVariable]: "/run/secrets/[[SOME_VARIABLE]]",
+      }),
+    ).toStartWith(`${fileVariable} has an unresolved Komodo variable.`);
+  });
+
+  test("refuses an unresolved Komodo variable in the file", () => {
+    const path = writeSecret("[[SOME_VARIABLE]]\n");
+
+    expect(errorFor({ [name]: "", [fileVariable]: path })).toStartWith(
+      `${name} has an unresolved Komodo variable.`,
+    );
+  });
+});
+
+test("refuses an API key from a file with a line break in it", () => {
+  const path = writeSecret("key-\n123\n");
+
+  expect(
+    errorFor({ MAILGUN_API_KEY: "", MAILGUN_API_KEY_FILE: path }),
+  ).toStartWith("MAILGUN_API_KEY has a character");
+});
 
 function errorFor(env: Record<string, string>): string | null {
   try {

@@ -4,60 +4,62 @@ Emails alerts from [Komodo](https://komo.do/) via [Mailgun](https://www.mailgun.
 
 Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have breaking changes. Use a tag like `:0.4` rather than `:latest`, and read the [release notes](https://github.com/oBusk/komodo-mailgun-alerter/releases) before you change it.
 
-## Environment Variables
-
-| Variable                 | Required | Description                                                                                                                    |
-| :----------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| `MAILGUN_API_KEY`        | Yes      | Your Mailgun API key                                                                                                           |
-| `MAILGUN_DOMAIN`         | Yes      | Your Mailgun sending domain (e.g. `mg.example.com`)                                                                            |
-| `MAILGUN_FROM`           | Yes      | Sender address (e.g. `Komodo Alerts <alerts@mg.example.com>`)                                                                  |
-| `MAILGUN_ALERTER_SECRET` | Yes      | Secret that Komodo sends in the Alerter URL. Not from Mailgun: generate with `openssl rand -hex 32`, see [Security](#security) |
-| `MAILGUN_URL`            | No       | Mailgun API base URL. Set to `https://api.eu.mailgun.net` for EU region                                                        |
-| `KOMODO_URL`             | No       | Komodo dashboard URL. Adds a link in alert emails (e.g. `https://komodo.example.com`)                                          |
-| `PORT`                   | No       | HTTP port (default: `8080`)                                                                                                    |
-
-The Mailgun alerter doesn't start if a required variable is missing, if the API key, a URL or the port is invalid, or if any value has a Komodo variable that wasn't filled in, such as `[[MAILGUN_API_KEY]]`. The container's log says which one.
-
 ## Setup
+
+Follow the two steps below, or use a [Resource Sync](#alternative-resource-sync) instead.
 
 ### 1. Deploy the Mailgun alerter
 
-The image supports `linux/amd64` and, from 0.5.0, `linux/arm64`, such as a Raspberry Pi with a 64-bit OS.
+1. Generate a secret for the Mailgun alerter with `openssl rand -hex 32`.
 
-Create a Komodo **Stack** with this compose file:
+2. In Komodo, create two secret variables: `MAILGUN_API_KEY` with your Mailgun API key, and `MAILGUN_ALERTER_SECRET` with the secret you generated.
 
-```yaml
-services:
-  komodo-mailgun-alerter:
-    image: ghcr.io/obusk/komodo-mailgun-alerter:0.4
-    restart: unless-stopped
-    env_file:
-      - .env
-    networks:
-      - komodo
+3. Create a **Stack** with this compose file:
 
-networks:
-  komodo:
-    name: <komodo-network>
-    external: true
-```
+   ```yaml
+   services:
+     komodo-mailgun-alerter:
+       image: ghcr.io/obusk/komodo-mailgun-alerter:0.5
+       restart: unless-stopped
+       # Defines the env inside the container
+       environment:
+         MAILGUN_API_KEY_FILE: /run/secrets/mailgun_api_key
+         MAILGUN_ALERTER_SECRET_FILE: /run/secrets/mailgun_alerter_secret
+         MAILGUN_DOMAIN: mg.example.com
+         MAILGUN_FROM: Komodo Alerts <alerts@mg.example.com>
+         # MAILGUN_URL: https://api.eu.mailgun.net
+         KOMODO_URL: https://komodo.example.com
+       secrets:
+         - mailgun_api_key
+         - mailgun_alerter_secret
+       networks:
+         - komodo
 
-This puts the Mailgun alerter on Komodo Core's Docker network, so that only containers on that network can reach it. Replace `<komodo-network>` with the name of that network, which depends on your setup; find it with `docker network ls`.
+   # Compose takes the values from the Stack's Environment and puts them in the container as files in /run/secrets
+   secrets:
+     mailgun_api_key:
+       environment: MAILGUN_API_KEY
+     mailgun_alerter_secret:
+       environment: MAILGUN_ALERTER_SECRET
 
-If the Mailgun alerter runs on a different machine than Komodo Core, see [Different machines](#different-machines).
+   networks:
+     komodo:
+       name: <komodo-network>
+       external: true
+   ```
 
-Add your environment variables in the Stack's **Environment** section:
+4. Change the values under the service's `environment:` to your own. See [Environment Variables](#environment-variables).
 
-```env
-MAILGUN_API_KEY=[[MAILGUN_API_KEY]]
-MAILGUN_DOMAIN=mg.example.com
-MAILGUN_FROM=Komodo Alerts <alerts@mg.example.com>
-MAILGUN_ALERTER_SECRET=[[MAILGUN_ALERTER_SECRET]]
-# MAILGUN_URL=https://api.eu.mailgun.net
-KOMODO_URL=https://komodo.example.com
-```
+5. Replace `<komodo-network>` with the name of Komodo Core's Docker network, which you can find with `docker network ls`. Only containers on that network can reach the Mailgun alerter. If it runs on a different machine than Komodo Core, see [Different machines](#different-machines).
 
-From 0.5.0, the image has a health check, so Docker and Komodo show the container as unhealthy when the Mailgun alerter doesn't respond. It doesn't check that Mailgun works.
+6. Add the secrets in the Stack's **Environment** section:
+
+   ```env
+   MAILGUN_API_KEY=[[MAILGUN_API_KEY]]
+   MAILGUN_ALERTER_SECRET=[[MAILGUN_ALERTER_SECRET]]
+   ```
+
+7. Turn on **Force Recreate** in the Stack, so that a changed secret is used.
 
 ### 2. Create the Alerter in Komodo
 
@@ -81,7 +83,7 @@ Names and `+` addresses work as they are:
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=Ops Team <ops+alerts@example.com>
 ```
 
-You can also override the Komodo host url
+To link to a different Komodo dashboard than `KOMODO_URL`, add `komodo_url`:
 
 ```
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com&komodo_url=https://komodo.example.com
@@ -89,23 +91,41 @@ http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipie
 
 Then turn on **Enabled**. Komodo creates Alerters disabled, and the test alert is sent even when the Alerter is disabled, so a working test doesn't mean that real alerts are sent.
 
-### Resource Sync
+### Alternative: Resource Sync
 
-Create `MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` in Komodo first, as secret variables, and keep them out of the sync file. If your sync has `include_variables` on, it also manages variables: it overwrites their values with those in the file and, with `delete` or `managed` on, deletes the ones the file doesn't have.
+Create the two secret variables from step 1 first, then replace the example values:
 
 ```toml
 [[stack]]
 name = "mailgun-alerter"
+deploy = true # default: false
 [stack.config]
+server = "<your-server>"
+force_recreate = true # To ensure changed secret is used
 file_contents = """
 services:
   komodo-mailgun-alerter:
-    image: ghcr.io/obusk/komodo-mailgun-alerter:0.4
+    image: ghcr.io/obusk/komodo-mailgun-alerter:0.5
     restart: unless-stopped
-    env_file:
-      - .env
+    environment:
+      MAILGUN_API_KEY_FILE: /run/secrets/mailgun_api_key
+      MAILGUN_ALERTER_SECRET_FILE: /run/secrets/mailgun_alerter_secret
+      MAILGUN_DOMAIN: mg.example.com
+      MAILGUN_FROM: Komodo Alerts <alerts@mg.example.com>
+      # MAILGUN_URL: https://api.eu.mailgun.net
+      KOMODO_URL: https://komodo.example.com
+    secrets:
+      - mailgun_api_key
+      - mailgun_alerter_secret
     networks:
       - komodo
+
+# Compose takes the values from the Stack's Environment and puts them in the container as files in /run/secrets
+secrets:
+  mailgun_api_key:
+    environment: MAILGUN_API_KEY
+  mailgun_alerter_secret:
+    environment: MAILGUN_ALERTER_SECRET
 
 networks:
   komodo:
@@ -114,10 +134,6 @@ networks:
 """
 environment = """
   MAILGUN_API_KEY = [[MAILGUN_API_KEY]]
-  MAILGUN_DOMAIN = mg.example.com
-  MAILGUN_FROM = Komodo Alerts <alerts@mg.example.com>
-  # MAILGUN_URL = https://api.eu.mailgun.net
-  KOMODO_URL = https://komodo.example.com
   MAILGUN_ALERTER_SECRET = [[MAILGUN_ALERTER_SECRET]]
 """
 
@@ -130,6 +146,28 @@ type = "Custom"
 [alerter.config.endpoint.params]
 url = "http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com"
 ```
+
+## Environment Variables
+
+| Variable                 | Required | Description                                                                                                                    |
+| :----------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| `MAILGUN_API_KEY`        | Yes      | Your Mailgun API key                                                                                                           |
+| `MAILGUN_DOMAIN`         | Yes      | Your Mailgun sending domain (e.g. `mg.example.com`)                                                                            |
+| `MAILGUN_FROM`           | Yes      | Sender address (e.g. `Komodo Alerts <alerts@mg.example.com>`)                                                                  |
+| `MAILGUN_ALERTER_SECRET` | Yes      | Secret that Komodo sends in the Alerter URL. Not from Mailgun: generate with `openssl rand -hex 32`, see [Security](#security) |
+| `MAILGUN_URL`            | No       | Mailgun API base URL. Set to `https://api.eu.mailgun.net` for EU region                                                        |
+| `KOMODO_URL`             | No       | Komodo dashboard URL. Adds a link in alert emails (e.g. `https://komodo.example.com`)                                          |
+| `PORT`                   | No       | HTTP port (default: `8080`)                                                                                                    |
+
+`MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` can instead be read from a file, such as a Compose secret: set `MAILGUN_API_KEY_FILE` or `MAILGUN_ALERTER_SECRET_FILE` to its absolute path. Don't set both versions.
+
+If a required setting is missing or invalid, or a Komodo variable such as `[[MAILGUN_API_KEY]]` wasn't filled in, the Mailgun alerter doesn't start. The container's log says which one.
+
+## Image
+
+The image supports `linux/amd64` and `linux/arm64`, such as a Raspberry Pi with a 64-bit OS.
+
+It has a health check, so Docker and Komodo show the container as unhealthy when the Mailgun alerter doesn't respond. It doesn't check that Mailgun works.
 
 ## Security
 

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
+
 export interface Settings {
   mailgunApiKey: string;
   mailgunDomain: string;
@@ -10,11 +13,16 @@ export interface Settings {
 
 type Env = Record<string, string | undefined>;
 
+/** The settings that can be in a file, whose path is then in `<name>_FILE`. */
+const secrets = ["MAILGUN_API_KEY", "MAILGUN_ALERTER_SECRET"];
+
 /**
  * Reads and checks all settings. Throws an error that names the setting that is
  * missing or invalid, but never its value, as that can be or contain a secret.
+ * Only the path of a secret's file is included.
  */
-export function readSettings(env: Env): Settings {
+export function readSettings(processEnv: Env): Settings {
+  const env = readSecretFiles(processEnv);
   return {
     mailgunApiKey: readApiKey(env, "MAILGUN_API_KEY"),
     mailgunDomain: readRequired(env, "MAILGUN_DOMAIN"),
@@ -30,10 +38,51 @@ export function readSettings(env: Env): Settings {
   };
 }
 
+/**
+ * Returns the variables with each secret that is in a file filled in, so that it
+ * gets the same checks as one that is set directly.
+ */
+function readSecretFiles(env: Env): Env {
+  const filled = { ...env };
+  for (const name of secrets) {
+    const fileVariable = `${name}_FILE`;
+    const path = readValue(env, fileVariable);
+    if (path === undefined) continue;
+    if (readValue(env, name) !== undefined) {
+      throw new Error(
+        `Both ${name} and ${fileVariable} are set. Remove one of them.`,
+      );
+    }
+    filled[name] = readSecretFile(path, fileVariable);
+  }
+  return filled;
+}
+
+function readSecretFile(path: string, fileVariable: string): string {
+  // Without the path, as it can be the secret itself, set in the wrong variable
+  if (!isAbsolute(path)) {
+    throw new Error(
+      `${fileVariable} must be the absolute path of a file, such as /run/secrets/example.`,
+    );
+  }
+  let content: string;
+  try {
+    content = readFileSync(path, "utf8").trim();
+  } catch (err) {
+    throw new Error(
+      `Could not read ${path}, set in ${fileVariable}: ${(err as Error).message}`,
+      { cause: err },
+    );
+  }
+  if (!content) throw new Error(`${path}, set in ${fileVariable}, is empty.`);
+  return content;
+}
+
 function readRequired(env: Env, name: string, hint?: string): string {
   const value = readValue(env, name);
   if (value === undefined) {
-    const message = `Missing required environment variable: ${name}`;
+    const names = secrets.includes(name) ? `${name} or ${name}_FILE` : name;
+    const message = `Missing required environment variable: ${names}`;
     throw new Error(hint ? `${message}. ${hint}` : message);
   }
   return value;
