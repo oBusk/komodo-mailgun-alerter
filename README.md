@@ -20,7 +20,7 @@ The Mailgun alerter doesn't start if a required variable is missing, if the API 
 
 ### Secrets from files
 
-From 0.5.0, the API key and the alerter secret can be read from files, such as [Docker secrets](https://docs.docker.com/compose/how-tos/use-secrets/). Set `MAILGUN_API_KEY_FILE` and `MAILGUN_ALERTER_SECRET_FILE` to the absolute paths of the files, and don't set `MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` as well. Whitespace and line breaks around the value are ignored.
+From 0.5.0, the API key and the alerter secret can be read from files, such as [Docker secrets](https://docs.docker.com/compose/how-tos/use-secrets/). Set `MAILGUN_API_KEY_FILE` and `MAILGUN_ALERTER_SECRET_FILE` to the absolute paths of the files, and don't set `MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` as well. The Mailgun alerter doesn't start if both are set, or if a file can't be read or is empty. Whitespace and line breaks around the value are ignored.
 
 ```yaml
 services:
