@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -102,8 +102,8 @@ test("sends when the API key and the secret are in files", async () => {
   const directory = mkdtempSync(join(tmpdir(), "alerter-"));
   const apiKeyFile = join(directory, "api-key");
   const secretFile = join(directory, "secret");
-  writeFileSync(apiKeyFile, "key-from-file\n");
-  writeFileSync(secretFile, `${SECRET}\n`);
+  await Bun.write(apiKeyFile, "key-from-file\n");
+  await Bun.write(secretFile, `${SECRET}\n`);
   let authorization: string | null = null;
   mailgun.reload({
     fetch(req) {
@@ -116,8 +116,7 @@ test("sends when the API key and the secret are in files", async () => {
     MAILGUN_API_KEY: "",
     MAILGUN_API_KEY_FILE: apiKeyFile,
     MAILGUN_ALERTER_SECRET_FILE: secretFile,
-  });
-  rmSync(directory, { recursive: true });
+  }).finally(() => rmSync(directory, { recursive: true }));
   const response = await post(
     `http://komodo:${SECRET}@${host}/?to=a@example.com`,
   );

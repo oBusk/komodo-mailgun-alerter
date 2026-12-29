@@ -13,9 +13,13 @@ export interface Settings {
 
 type Env = Record<string, string | undefined>;
 
+/** The settings that can be in a file, whose path is then in `<name>_FILE`. */
+const secrets = ["MAILGUN_API_KEY", "MAILGUN_ALERTER_SECRET"];
+
 /**
  * Reads and checks all settings. Throws an error that names the setting that is
  * missing or invalid, but never its value, as that can be or contain a secret.
+ * Only the path of a secret's file is included.
  */
 export function readSettings(processEnv: Env): Settings {
   const env = readSecretFiles(processEnv);
@@ -26,7 +30,7 @@ export function readSettings(processEnv: Env): Settings {
     alerterSecret: readRequired(
       env,
       "MAILGUN_ALERTER_SECRET",
-      "Generate a value with: openssl rand -hex 32. It can also be in a file, set in MAILGUN_ALERTER_SECRET_FILE.",
+      "Generate a value with: openssl rand -hex 32",
     ),
     mailgunUrl: readApiUrl(env, "MAILGUN_URL"),
     komodoUrl: readUrl(env, "KOMODO_URL"),
@@ -40,25 +44,25 @@ export function readSettings(processEnv: Env): Settings {
  */
 function readSecretFiles(env: Env): Env {
   const filled = { ...env };
-  for (const name of ["MAILGUN_API_KEY", "MAILGUN_ALERTER_SECRET"]) {
-    const fileName = `${name}_FILE`;
-    const path = readValue(env, fileName);
+  for (const name of secrets) {
+    const fileVariable = `${name}_FILE`;
+    const path = readValue(env, fileVariable);
     if (path === undefined) continue;
     if (readValue(env, name) !== undefined) {
       throw new Error(
-        `Both ${name} and ${fileName} are set. Remove one of them.`,
+        `Both ${name} and ${fileVariable} are set. Remove one of them.`,
       );
     }
-    filled[name] = readSecretFile(path, fileName);
+    filled[name] = readSecretFile(path, fileVariable);
   }
   return filled;
 }
 
-function readSecretFile(path: string, fileName: string): string {
+function readSecretFile(path: string, fileVariable: string): string {
   // Without the path, as it can be the secret itself, set in the wrong variable
   if (!isAbsolute(path)) {
     throw new Error(
-      `${fileName} must be the absolute path of a file, such as /run/secrets/example.`,
+      `${fileVariable} must be the absolute path of a file, such as /run/secrets/example.`,
     );
   }
   let content: string;
@@ -66,28 +70,25 @@ function readSecretFile(path: string, fileName: string): string {
     content = readFileSync(path, "utf8").trim();
   } catch (err) {
     throw new Error(
-      `Could not read ${path}, set in ${fileName}: ${(err as Error).message}`,
+      `Could not read ${path}, set in ${fileVariable}: ${(err as Error).message}`,
     );
   }
-  if (!content) throw new Error(`${path}, set in ${fileName}, is empty.`);
+  if (!content) throw new Error(`${path}, set in ${fileVariable}, is empty.`);
   return content;
 }
 
 function readRequired(env: Env, name: string, hint?: string): string {
   const value = readValue(env, name);
   if (value === undefined) {
-    const message = `Missing required environment variable: ${name}`;
+    const names = secrets.includes(name) ? `${name} or ${name}_FILE` : name;
+    const message = `Missing required environment variable: ${names}`;
     throw new Error(hint ? `${message}. ${hint}` : message);
   }
   return value;
 }
 
 function readApiKey(env: Env, name: string): string {
-  const value = readRequired(
-    env,
-    name,
-    `It can also be in a file, set in ${name}_FILE.`,
-  );
+  const value = readRequired(env, name);
   // Only visible ASCII, as others can't be sent or are a mistake when pasting
   if (!/^[!-~]+$/.test(value)) {
     throw new Error(

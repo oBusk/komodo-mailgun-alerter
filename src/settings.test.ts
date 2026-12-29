@@ -30,6 +30,22 @@ test("reads all settings", () => {
   });
 });
 
+let directory: string;
+
+beforeAll(() => {
+  directory = mkdtempSync(join(tmpdir(), "settings-"));
+});
+
+afterAll(() => {
+  rmSync(directory, { recursive: true });
+});
+
+function writeSecret(content: string): string {
+  const path = join(directory, "secret");
+  writeFileSync(path, content);
+  return path;
+}
+
 const missing = [
   ["unset", undefined],
   ["empty", ""],
@@ -165,22 +181,7 @@ describe.each([
   ["MAILGUN_API_KEY", "mailgunApiKey"],
   ["MAILGUN_ALERTER_SECRET", "alerterSecret"],
 ] as const)("%s from a file", (name, key) => {
-  const fileName = `${name}_FILE`;
-  let directory: string;
-
-  beforeAll(() => {
-    directory = mkdtempSync(join(tmpdir(), "settings-"));
-  });
-
-  afterAll(() => {
-    rmSync(directory, { recursive: true });
-  });
-
-  function writeSecret(content: string): string {
-    const path = join(directory, "secret");
-    writeFileSync(path, content);
-    return path;
-  }
+  const fileVariable = `${name}_FILE`;
 
   test.each([
     "from-file",
@@ -193,7 +194,7 @@ describe.each([
     const settings = readSettings({
       ...required,
       [name]: undefined,
-      [fileName]: path,
+      [fileVariable]: path,
     });
 
     expect(settings[key]).toBe("from-file");
@@ -202,8 +203,8 @@ describe.each([
   test("refuses both the variable and the file", () => {
     const path = writeSecret("from-file");
 
-    expect(errorFor({ [name]: "from-variable", [fileName]: path })).toBe(
-      `Both ${name} and ${fileName} are set. Remove one of them.`,
+    expect(errorFor({ [name]: "from-variable", [fileVariable]: path })).toBe(
+      `Both ${name} and ${fileVariable} are set. Remove one of them.`,
     );
   });
 
@@ -213,7 +214,7 @@ describe.each([
     const settings = readSettings({
       ...required,
       [name]: value,
-      [fileName]: path,
+      [fileVariable]: path,
     });
 
     expect(settings[key]).toBe("from-file");
@@ -223,30 +224,34 @@ describe.each([
     const settings = readSettings({
       ...required,
       [name]: "from-variable",
-      [fileName]: value,
+      [fileVariable]: value,
     });
 
     expect(settings[key]).toBe("from-variable");
   });
 
   test("mentions the file when neither is set", () => {
-    expect(errorFor({ [name]: "", [fileName]: "" })).toContain(fileName);
+    expect(errorFor({ [name]: "", [fileVariable]: "" })).toContain(
+      fileVariable,
+    );
   });
 
   test("refuses a file that doesn't exist", () => {
     const path = join(directory, "nope");
 
-    const error = errorFor({ [name]: "", [fileName]: path });
+    const error = errorFor({ [name]: "", [fileVariable]: path });
 
-    expect(error).toStartWith(`Could not read ${path}, set in ${fileName}: `);
+    expect(error).toStartWith(
+      `Could not read ${path}, set in ${fileVariable}: `,
+    );
     expect(error).toContain("no such file");
   });
 
   test("refuses a directory", () => {
-    const error = errorFor({ [name]: "", [fileName]: directory });
+    const error = errorFor({ [name]: "", [fileVariable]: directory });
 
     expect(error).toStartWith(
-      `Could not read ${directory}, set in ${fileName}: `,
+      `Could not read ${directory}, set in ${fileVariable}: `,
     );
     expect(error).toContain("directory");
   });
@@ -259,18 +264,21 @@ describe.each([
       writeFileSync(path, "from-file");
       chmodSync(path, 0o000);
 
-      const error = errorFor({ [name]: "", [fileName]: path });
+      const error = errorFor({ [name]: "", [fileVariable]: path });
 
-      expect(error).toStartWith(`Could not read ${path}, set in ${fileName}: `);
+      expect(error).toStartWith(
+        `Could not read ${path}, set in ${fileVariable}: `,
+      );
       expect(error).toContain("permission denied");
+      expect(error).not.toContain("from-file");
     },
   );
 
   test.each(["", " \r\n"])("refuses a file with only %j", (content) => {
     const path = writeSecret(content);
 
-    expect(errorFor({ [name]: "", [fileName]: path })).toBe(
-      `${path}, set in ${fileName}, is empty.`,
+    expect(errorFor({ [name]: "", [fileVariable]: path })).toBe(
+      `${path}, set in ${fileVariable}, is empty.`,
     );
   });
 
@@ -278,36 +286,36 @@ describe.each([
   test.each(["a-secret", "secrets/a-secret"])(
     "refuses the path %j, which isn't absolute",
     (path) => {
-      expect(errorFor({ [name]: "", [fileName]: path })).toBe(
-        `${fileName} must be the absolute path of a file, such as /run/secrets/example.`,
+      expect(errorFor({ [name]: "", [fileVariable]: path })).toBe(
+        `${fileVariable} must be the absolute path of a file, such as /run/secrets/example.`,
       );
     },
   );
 
   test("refuses an unresolved Komodo variable in the path", () => {
     expect(
-      errorFor({ [name]: "", [fileName]: "/run/secrets/[[SOME_VARIABLE]]" }),
-    ).toStartWith(`${fileName} has an unresolved Komodo variable.`);
+      errorFor({
+        [name]: "",
+        [fileVariable]: "/run/secrets/[[SOME_VARIABLE]]",
+      }),
+    ).toStartWith(`${fileVariable} has an unresolved Komodo variable.`);
   });
 
   test("refuses an unresolved Komodo variable in the file", () => {
     const path = writeSecret("[[SOME_VARIABLE]]\n");
 
-    expect(errorFor({ [name]: "", [fileName]: path })).toStartWith(
+    expect(errorFor({ [name]: "", [fileVariable]: path })).toStartWith(
       `${name} has an unresolved Komodo variable.`,
     );
   });
 });
 
 test("refuses an API key from a file with a line break in it", () => {
-  const directory = mkdtempSync(join(tmpdir(), "settings-"));
-  const path = join(directory, "secret");
-  writeFileSync(path, "key-\n123\n");
+  const path = writeSecret("key-\n123\n");
 
-  const error = errorFor({ MAILGUN_API_KEY: "", MAILGUN_API_KEY_FILE: path });
-
-  rmSync(directory, { recursive: true });
-  expect(error).toStartWith("MAILGUN_API_KEY has a character");
+  expect(
+    errorFor({ MAILGUN_API_KEY: "", MAILGUN_API_KEY_FILE: path }),
+  ).toStartWith("MAILGUN_API_KEY has a character");
 });
 
 function errorFor(env: Record<string, string>): string | null {
