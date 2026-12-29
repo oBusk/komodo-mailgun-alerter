@@ -76,7 +76,10 @@ function readUrl(env: Env, name: string): string | undefined {
   return url.href;
 }
 
-/** Reads only the port, for the health check, which needs no other setting. */
+/**
+ * The port to listen on, 8080 by default. Separate from `readSettings`, as the
+ * health check needs only this one. Throws an error if it is invalid.
+ */
 export function readPort(env: Env): number {
   const name = "PORT";
   const value = readValue(env, name);

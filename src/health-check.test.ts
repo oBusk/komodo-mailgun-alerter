@@ -1,18 +1,19 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-// Runs the real script as a subprocess, as Docker does, against a fake service.
+// Runs the real script as a subprocess, as Docker does, against a fake Mailgun
+// alerter.
 
-let service: Bun.Server<undefined> | undefined;
+let alerter: Bun.Server<undefined> | undefined;
 
 afterEach(async () => {
-  await service?.stop(true);
-  service = undefined;
+  await alerter?.stop(true);
+  alerter = undefined;
 });
 
-/** Starts a fake service and returns its port. */
+/** Starts a fake Mailgun alerter and returns its port. */
 function serve(fetch: () => Response | Promise<Response>): number {
-  service = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch });
-  return service.port!;
+  alerter = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch });
+  return alerter.port!;
 }
 
 async function check(env: Record<string, string>) {
@@ -32,16 +33,19 @@ async function check(env: Record<string, string>) {
 test.each([
   ["the port", (port: number) => `${port}`],
   ["whitespace around the port", (port: number) => ` ${port} `],
-])("is healthy when the service answers, with %s in PORT", async (_, value) => {
-  const port = serve(() => Response.json({ status: "ok" }));
+])(
+  "is healthy when the Mailgun alerter answers, with %s in PORT",
+  async (_, value) => {
+    const port = serve(() => Response.json({ status: "ok" }));
 
-  expect(await check({ PORT: value(port) })).toEqual({
-    exitCode: 0,
-    output: "",
-  });
-});
+    expect(await check({ PORT: value(port) })).toEqual({
+      exitCode: 0,
+      output: "",
+    });
+  },
+);
 
-test("asks the service directly when a proxy is set", async () => {
+test("asks the Mailgun alerter directly when a proxy is set", async () => {
   const port = serve(() => Response.json({ status: "ok" }));
   // Nothing listens on port 1, so a request through it fails
   const proxy = "http://127.0.0.1:1";
@@ -57,24 +61,24 @@ test("asks the service directly when a proxy is set", async () => {
   expect(exitCode).toBe(0);
 });
 
-describe("is unhealthy, and says why, when the service", () => {
+describe("is unhealthy, and says why, when the Mailgun alerter", () => {
   test("answers with an error", async () => {
     const port = serve(() => new Response(null, { status: 500 }));
 
     expect(await check({ PORT: `${port}` })).toEqual({
       exitCode: 1,
-      output: "The service answered with 500\n",
+      output: "The Mailgun alerter answered with 500\n",
     });
   });
 
   test("isn't listening", async () => {
     const port = serve(() => new Response());
-    await service!.stop(true);
+    await alerter!.stop(true);
 
     const { exitCode, output } = await check({ PORT: `${port}` });
 
     expect(exitCode).toBe(1);
-    expect(output).toStartWith("The service didn't answer: ");
+    expect(output).toStartWith("The Mailgun alerter didn't answer: ");
   });
 
   test("accepts the request but never answers", async () => {
@@ -83,6 +87,6 @@ describe("is unhealthy, and says why, when the service", () => {
     const { exitCode, output } = await check({ PORT: `${port}` });
 
     expect(exitCode).toBe(1);
-    expect(output).toStartWith("The service didn't answer: ");
+    expect(output).toStartWith("The Mailgun alerter didn't answer: ");
   }, 10_000);
 });
