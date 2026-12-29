@@ -51,8 +51,9 @@ function readApiKey(env: Env, name: string): string {
 }
 
 /**
- * A URL to add an API path to, which wouldn't be a path after a query or
- * fragment. A web page's URL, such as one that redirects, can need them.
+ * An API's base URL. The path added to it isn't part of the request's path after
+ * a query or fragment. KOMODO_URL gets a path too, but opens in a browser, where
+ * a login redirect such as `?redirect=https://komodo.example.com` can use it.
  */
 function readApiUrl(env: Env, name: string): string | undefined {
   const url = readUrl(env, name);
