@@ -1,9 +1,7 @@
 pre-commit:
   parallel: true
   commands:
-    prettier:
-      glob: "*.{js,ts,jsx,tsx,json,css,md,yml,yaml}"
-      env:
-        PNPM_SHIM_BYPASS: "1"
-      run: bun x prettier --write {staged_files}
+    format:
+      # A staged symlink counts as an unmatched pattern
+      run: bun fmt --ignore-unknown --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
