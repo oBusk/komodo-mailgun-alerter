@@ -143,6 +143,21 @@ test.each([
     "a+1@example.com,b@example.com",
     ["a+1@example.com", "b@example.com"],
   ],
+  [
+    "a comma in the name",
+    '"Doe, Alice" <alice@example.com>,b@example.com',
+    ['"Doe, Alice" <alice@example.com>', "b@example.com"],
+  ],
+  [
+    "an escaped quote in the name",
+    String.raw`"Doe \", Alice" <alice@example.com>, b@example.com`,
+    [String.raw`"Doe \", Alice" <alice@example.com>`, "b@example.com"],
+  ],
+  [
+    "a non-ASCII name and a comment",
+    "Åsa Öberg (Ops, on-call) <asa@example.com>",
+    ["Åsa Öberg (Ops, on-call) <asa@example.com>"],
+  ],
 ])("sends to an address with %s", async (_, to, expected) => {
   let recipients: unknown;
   mailgun.reload({
@@ -157,6 +172,23 @@ test.each([
 
   expect(response.status).toBe(200);
   expect(recipients).toEqual(expected);
+});
+
+test.each([
+  ["missing", ""],
+  ["not a valid list", '?to="Doe, Alice <a@example.com>'],
+  // Is one entry with several addresses, so it can't be sent as one recipient
+  ["a group", "?to=Ops: a@example.com, b@example.com;"],
+])('answers 400 when "to" is %s', async (_, query) => {
+  const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
+
+  const response = await post(`http://komodo:${SECRET}@${host}/${query}`);
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: 'Missing or invalid "to" query parameter',
+  });
+  expect(mailgunRequests).toEqual([]);
 });
 
 test("sends nothing when the secret is missing or wrong", async () => {

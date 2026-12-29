@@ -1,3 +1,4 @@
+import emailAddresses from "email-addresses";
 import type { Types } from "komodo_client";
 import { createAuthCheck } from "./auth.ts";
 import { type FormattedAlert, formatAlert } from "./format.ts";
@@ -36,7 +37,7 @@ const server = Bun.serve({
         const to = parseRecipients(req.url);
         if (!to) {
           return Response.json(
-            { error: 'Missing "to" query parameter' },
+            { error: 'Missing or invalid "to" query parameter' },
             { status: 400 },
           );
         }
@@ -102,11 +103,13 @@ function parseRecipients(url: string): string[] | null {
   // A "+" in a query string normally means a space, but in an email address it
   // is far more likely to be a plus
   const query = new URL(url).search.replaceAll("+", "%2B");
-  const param = new URLSearchParams(query).get("to");
-  if (!param) return null;
-  const recipients = param
-    .split(",")
-    .map((r) => r.trim())
-    .filter(Boolean);
-  return recipients.length > 0 ? recipients : null;
+  // Not the package's parseAddressList, as that leaves out the original text
+  const list = emailAddresses({
+    input: new URLSearchParams(query).get("to") ?? "",
+    // Allows names such as "Åsa Öberg"
+    rfc6532: true,
+    // Refuses groups, such as "Ops: a@example.com, b@example.com;"
+    startAt: "mailbox-list",
+  });
+  return list?.addresses.map(({ node }) => node!.tokens.trim()) ?? null;
 }

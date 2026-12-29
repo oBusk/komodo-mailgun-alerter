@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "@kitajs/html": "^4.2.13",
+    "email-addresses": "^5.0.0",
     "komodo_client": "^2.4.0"
   }
 }
