@@ -143,6 +143,11 @@ test.each([
     "a+1@example.com,b@example.com",
     ["a+1@example.com", "b@example.com"],
   ],
+  [
+    "a comma in the name",
+    '"Doe, Alice" <alice@example.com>,b@example.com',
+    ['"Doe, Alice" <alice@example.com>', "b@example.com"],
+  ],
 ])("sends to an address with %s", async (_, to, expected) => {
   let recipients: unknown;
   mailgun.reload({
@@ -157,6 +162,20 @@ test.each([
 
   expect(response.status).toBe(200);
   expect(recipients).toEqual(expected);
+});
+
+// How "to" is read is tested in recipients.test.ts
+test.each([
+  ["missing", "", 'Missing "to"'],
+  ["a list with an unclosed quote", '?to="Doe, Alice <a@example.com>', "quote"],
+])('answers 400 when "to" is %s', async (_, query, message) => {
+  const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
+
+  const response = await post(`http://komodo:${SECRET}@${host}/${query}`);
+
+  expect(response.status).toBe(400);
+  expect(await response.text()).toContain(message.replaceAll('"', '\\"'));
+  expect(mailgunRequests).toEqual([]);
 });
 
 test("sends nothing when the secret is missing or wrong", async () => {

@@ -83,6 +83,12 @@ Names and `+` addresses work as they are:
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=Ops Team <ops+alerts@example.com>
 ```
 
+A name with a comma needs quotes. Write a quote inside such a name as `\"`:
+
+```
+http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to="Doe, Alice" <alice@example.com>,bob@example.com
+```
+
 To link to a different Komodo dashboard than `KOMODO_URL`, add `komodo_url`:
 
 ```
@@ -146,6 +152,8 @@ type = "Custom"
 [alerter.config.endpoint.params]
 url = "http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com"
 ```
+
+If a recipient has quotes, put the `url` in single quotes instead of double quotes.
 
 ## Environment Variables
 

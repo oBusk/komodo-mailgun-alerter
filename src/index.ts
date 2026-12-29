@@ -6,6 +6,7 @@ import {
   MailgunError,
   type MailgunErrorReason,
 } from "./mailgun.ts";
+import { parseRecipients } from "./recipients.ts";
 import { readSettings } from "./settings.ts";
 
 const settings = readSettings(process.env);
@@ -33,10 +34,12 @@ const server = Bun.serve({
         const unauthorized = checkAuth(req);
         if (unauthorized) return unauthorized;
 
-        const to = parseRecipients(req.url);
-        if (!to) {
+        let to: string[];
+        try {
+          to = parseRecipients(req.url);
+        } catch (err) {
           return Response.json(
-            { error: 'Missing "to" query parameter' },
+            { error: (err as Error).message },
             { status: 400 },
           );
         }
@@ -98,16 +101,3 @@ process.on("SIGTERM", async () => {
   await server.stop();
   process.exit(0);
 });
-
-function parseRecipients(url: string): string[] | null {
-  // A "+" in a query string normally means a space, but in an email address it
-  // is far more likely to be a plus
-  const query = new URL(url).search.replaceAll("+", "%2B");
-  const param = new URLSearchParams(query).get("to");
-  if (!param) return null;
-  const recipients = param
-    .split(",")
-    .map((r) => r.trim())
-    .filter(Boolean);
-  return recipients.length > 0 ? recipients : null;
-}
