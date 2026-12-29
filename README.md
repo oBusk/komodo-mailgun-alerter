@@ -89,6 +89,8 @@ A name with a comma, or another special character such as `[` or `:`, needs quot
 http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to="Doe, Alice" <alice@example.com>,bob@example.com
 ```
 
+Quotes don't help with `&`, `#` and `%`: write them as `%26`, `%23` and `%25`.
+
 To link to a different Komodo dashboard than `KOMODO_URL`, add `komodo_url`:
 
 ```
