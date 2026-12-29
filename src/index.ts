@@ -93,10 +93,9 @@ const server = Bun.serve({
 console.log(`komodo-mailgun-alerter listening on port ${settings.port}`);
 
 // Without a handler, a container ignores SIGTERM until Docker kills it
-process.on("SIGTERM", async () => {
+process.on("SIGTERM", () => {
   // Waits for the emails being sent
-  await server.stop();
-  process.exit(0);
+  void server.stop().then(() => process.exit(0));
 });
 
 function parseRecipients(url: string): string[] | null {

@@ -160,7 +160,7 @@ const sampleAlerts: { label: string; alert: Alert; komodoUrl?: string }[] = [
         data: {
           id: "1",
           name: "Global Auto Update",
-          resource_type: "Procedure" as never,
+          resource_type: "Procedure",
         },
       },
     },
