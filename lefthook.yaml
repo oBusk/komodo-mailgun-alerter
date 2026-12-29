@@ -1,5 +1,5 @@
 pre-commit:
-  # Not in parallel, as format can rewrite the files that xss-scan reads
+  parallel: false # format can rewrite the files that xss-scan reads
   commands:
     format:
       priority: 1
