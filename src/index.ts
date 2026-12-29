@@ -6,15 +6,14 @@ import {
   MailgunError,
   type MailgunErrorReason,
 } from "./mailgun.ts";
+import { readSettings } from "./settings.ts";
 
-const MAILGUN_API_KEY = requireEnv("MAILGUN_API_KEY");
-const MAILGUN_DOMAIN = requireEnv("MAILGUN_DOMAIN");
-const MAILGUN_FROM = requireEnv("MAILGUN_FROM");
-
+const settings = readSettings(process.env);
+const checkAuth = createAuthCheck(settings.alerterSecret);
 const mailgunClient = createMailgunClient({
-  apiKey: MAILGUN_API_KEY,
-  domain: MAILGUN_DOMAIN,
-  url: process.env.MAILGUN_URL,
+  apiKey: settings.mailgunApiKey,
+  domain: settings.mailgunDomain,
+  url: settings.mailgunUrl,
 });
 
 // Komodo sends an alert again after a 429 or 5xx, and only then
@@ -25,12 +24,8 @@ const errorStatus: Record<MailgunErrorReason, number> = {
   unavailable: 502,
 };
 
-const KOMODO_URL = process.env.KOMODO_URL;
-const PORT = Number(process.env.PORT) || 8080;
-const checkAuth = createAuthCheck(process.env.MAILGUN_ALERTER_SECRET);
-
 const server = Bun.serve({
-  port: PORT,
+  port: settings.port,
   routes: {
     "/": {
       GET: () => Response.json({ status: "ok" }),
@@ -54,7 +49,7 @@ const server = Bun.serve({
         }
 
         const komodoUrl =
-          new URL(req.url).searchParams.get("komodo_url") || KOMODO_URL;
+          new URL(req.url).searchParams.get("komodo_url") || settings.komodoUrl;
 
         let email: FormattedAlert;
         try {
@@ -68,7 +63,11 @@ const server = Bun.serve({
         }
 
         try {
-          await mailgunClient.send({ from: MAILGUN_FROM, to, ...email });
+          await mailgunClient.send({
+            from: settings.mailgunFrom,
+            to,
+            ...email,
+          });
         } catch (err) {
           if (!(err instanceof MailgunError)) throw err;
           console.error("Mailgun send failed:", err);
@@ -91,7 +90,7 @@ const server = Bun.serve({
   },
 });
 
-console.log(`komodo-mailgun-alerter listening on port ${PORT}`);
+console.log(`komodo-mailgun-alerter listening on port ${settings.port}`);
 
 // Without a handler, a container ignores SIGTERM until Docker kills it
 process.on("SIGTERM", async () => {
@@ -111,12 +110,4 @@ function parseRecipients(url: string): string[] | null {
     .map((r) => r.trim())
     .filter(Boolean);
   return recipients.length > 0 ? recipients : null;
-}
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-  return value;
 }

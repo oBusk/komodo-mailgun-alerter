@@ -2,7 +2,7 @@ export interface MailgunConfig {
   apiKey: string;
   domain: string;
   /**
-   * API base URL. Defaults to the US region when missing or empty.
+   * API base URL. Defaults to the US region.
    * @see https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview#base-url
    */
   url?: string;
@@ -40,22 +40,19 @@ export class MailgunError extends Error {
   }
 }
 
-export function createMailgunClient({ apiKey, domain, url }: MailgunConfig) {
-  const baseUrl = url || "https://api.mailgun.net";
-  const endpoint = `${baseUrl.replace(/\/+$/, "")}/v3/${domain}/messages`;
+export function createMailgunClient({
+  apiKey,
+  domain,
+  url = "https://api.mailgun.net",
+}: MailgunConfig) {
+  const endpoint = `${url.replace(/\/+$/, "")}/v3/${domain}/messages`;
+  // Basic auth with the username "api"
+  // https://documentation.mailgun.com/docs/mailgun/api-reference/mg-auth
+  const authorization = `Basic ${btoa(`api:${apiKey}`)}`;
 
   return {
     /** Throws a {@link MailgunError} if Mailgun doesn't accept the message. */
     async send({ from, to, subject, text, html }: MailgunMessage) {
-      if (!URL.canParse(endpoint)) {
-        throw new MailgunError(
-          "rejected",
-          `Incorrect Mailgun URL, it can't be parsed: ${baseUrl}`,
-        );
-      }
-
-      const authorization = basicAuth(apiKey);
-
       const body = new FormData();
       body.append("from", from);
       // One field per recipient, as Mailgun recommends for names with commas
@@ -102,21 +99,6 @@ function errorReason(status: number): MailgunErrorReason {
   // 408 is a timeout, so it can work the next time
   if (status >= 400 && status < 500 && status !== 408) return "rejected";
   return "unavailable";
-}
-
-/**
- * Basic auth with the username "api".
- * @see https://documentation.mailgun.com/docs/mailgun/api-reference/mg-auth
- */
-function basicAuth(apiKey: string): string {
-  try {
-    return `Basic ${btoa(`api:${apiKey}`)}`;
-  } catch {
-    throw new MailgunError(
-      "rejected",
-      "MAILGUN_API_KEY has a character that can't be in a key, maybe an invisible one",
-    );
-  }
 }
 
 function parseObject(body: string): Record<string, unknown> | null {

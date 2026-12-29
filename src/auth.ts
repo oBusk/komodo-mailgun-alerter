@@ -3,25 +3,11 @@ import { createHash, timingSafeEqual } from "node:crypto";
 /**
  * Creates a check for HTTP Basic auth, with the secret as password and any
  * username. The check returns the 401 response to send, or `null` if the
- * request may proceed. Throws if the secret is missing, blank or an unresolved
- * Komodo variable.
+ * request may proceed.
  */
 export function createAuthCheck(
-  secret: string | undefined,
+  secret: string,
 ): (req: Request) => Response | null {
-  if (!secret?.trim()) {
-    throw new Error(
-      "Missing required environment variable: MAILGUN_ALERTER_SECRET. Generate a value with: openssl rand -hex 32",
-    );
-  }
-  // Komodo leaves unknown variables as they are, in the Alerter URL too, so
-  // this would otherwise work with a secret that anyone can guess
-  if (/^\[\[.*\]\]$/.test(secret.trim())) {
-    throw new Error(
-      "MAILGUN_ALERTER_SECRET is an unresolved Komodo variable. Check that the variable exists in Komodo and that its name is spelled correctly.",
-    );
-  }
-
   const expected = sha256(secret);
 
   return (req) => {
