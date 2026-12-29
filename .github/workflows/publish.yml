@@ -36,6 +36,7 @@ jobs:
       - run: bun run format:check
       - run: bun lint
       - run: bun run typecheck
+      - run: bun run xss-scan
       - run: bun test
 
   build-and-push:

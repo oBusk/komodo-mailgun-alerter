@@ -40,7 +40,6 @@ export function EmailTemplate({
         </div>
         {status ? (
           <div
-            safe
             style={{
               background: status.color,
               color: "#fff",
@@ -69,9 +68,7 @@ export function EmailTemplate({
               </tr>
               {times.map(({ label, time }) => (
                 <tr>
-                  <td safe style={{ paddingRight: "8px" }}>
-                    {label}
-                  </td>
+                  <td style={{ paddingRight: "8px" }}>{label}</td>
                   <td safe>{time}</td>
                 </tr>
               ))}
