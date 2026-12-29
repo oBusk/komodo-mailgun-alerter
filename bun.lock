@@ -13,7 +13,6 @@
         "@types/bun": "1.5.0",
         "komodo_client": "^2.4.0",
         "lefthook": "^2.3.3",
-        "prettier": "^3.10.3",
         "typescript": "^6.0.3",
       },
     },
@@ -78,8 +77,6 @@
     "lefthook-windows-x64": ["lefthook-windows-x64@2.3.3", "", { "os": "win32", "cpu": "x64" }, "sha512-liIiNioWnIBElfkr3joUBLBB44ctz3udXedGWmgKXeEYBC0MYKuF/Y9UREg7gQvHgZuT0KLk6Xbn/L1yk2uyNQ=="],
 
     "mogh_auth_client": ["mogh_auth_client@12.1.0", "", { "dependencies": { "jwt-decode": "^4.0.0" } }, "sha512-GolV249mx7YASpVxmAEyjvbOS6TruHqfVlzPexzyrD14310RlsDUDymL+WL9hbmgABVGS6KwHPLgfHST3KTxBQ=="],
-
-    "prettier": ["prettier@3.10.3", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA=="],
 
     "string-width": ["string-width@8.3.0", "", { "dependencies": { "get-east-asian-width": "^1.5.0", "strip-ansi": "^7.1.2" } }, "sha512-ZbmZM0JCihQN91dWnxoipT2KOEyHqEyfRXUyjuRhW8b/xnqPDoq4gWEVApTVa9db2wN8mmoikgFBbjh71+cGeQ=="],
 
