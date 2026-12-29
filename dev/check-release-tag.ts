@@ -1,6 +1,6 @@
 import { version as packageVersion } from "../package.json";
 
-/** Matches a test version, such as `v0.5.0-rc.1` */
+/** Whether the tag is for a test version, such as `v0.5.0-rc.1` */
 export function isTestVersion(tag: string): boolean {
   return /^v\d+\.\d+\.\d+-/.test(tag);
 }

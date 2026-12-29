@@ -75,7 +75,8 @@ export async function fillInRelease({
 
   const text = release?.body ?? "";
   const newText = [
-    !text.includes(imageLink(repository, tag)) && imageLine(repository, tag),
+    !text.includes(imageLinkStart(repository, tag)) &&
+      imageLine(repository, tag),
     text,
     !hasChanges(text, tag) && changes,
   ]
@@ -101,12 +102,15 @@ export async function fillInRelease({
   return `Filled in the release for ${tag}`;
 }
 
+/** Leaves out mistyped tags, which can't be removed from the repository. */
+const VERSION_TAG = /^v\d+\.\d+\.\d+(-[\dA-Za-z.-]+)?$/;
+
 /** Test versions only count as the previous version of another test version. */
 function previousVersion(tag: string, tags: string[]): string | undefined {
   return tags
     .filter(
       (other) =>
-        /^v\d+\.\d+\.\d+/.test(other) &&
+        VERSION_TAG.test(other) &&
         (isTestVersion(tag) || !isTestVersion(other)) &&
         Bun.semver.order(other, tag) < 0,
     )
@@ -114,7 +118,8 @@ function previousVersion(tag: string, tags: string[]): string | undefined {
     .at(-1);
 }
 
-function imageLink(repository: string, tag: string): string {
+/** The part of the link that shows that a release already has the image. */
+function imageLinkStart(repository: string, tag: string): string {
   const image = `ghcr.io/${repository.toLowerCase()}:${tag.slice(1)}`;
   return `[\`${image}\`](`;
 }
@@ -122,7 +127,7 @@ function imageLink(repository: string, tag: string): string {
 function imageLine(repository: string, tag: string): string {
   const name = repository.toLowerCase().split("/")[1];
   const page = `https://github.com/${repository}/pkgs/container/${name}`;
-  const line = `> **Image:** ${imageLink(repository, tag)}${page})`;
+  const line = `> **Image:** ${imageLinkStart(repository, tag)}${page})`;
   if (isTestVersion(tag)) return line;
   const [major, minor] = tag.slice(1).split(".");
   return `${line}, or \`:${major}.${minor}\` to also get fixes`;

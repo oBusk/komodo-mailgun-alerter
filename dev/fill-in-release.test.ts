@@ -238,6 +238,9 @@ test.each([
     "v0.5.0-rc.1",
     "v0.5.0-rc.10",
     "v0.5.0-rc.2",
+    // Stopped by the check job, but the tags stay
+    "v0.4.0.1",
+    "v0.5.0rc1",
     "vfoo",
   ];
   await fillIn(tag);

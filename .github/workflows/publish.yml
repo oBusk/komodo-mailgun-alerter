@@ -58,6 +58,7 @@ jobs:
         id: meta
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # dev/fill-in-release.ts names these tags on the release
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
