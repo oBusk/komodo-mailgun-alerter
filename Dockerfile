@@ -1,14 +1,22 @@
-FROM oven/bun:1.5.0-slim
-WORKDIR /app
+ARG BUN_VERSION=1.5.0
 
-ENV NODE_ENV=production \
-    PORT=8080
+# Runs on the build machine's own platform, so that building for another one
+# needs no emulation. Only works while no production dependency has native code.
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-slim AS dependencies
+WORKDIR /app
 
 COPY package.json bun.lock* ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --production --ignore-scripts
 
-COPY tsconfig.json ./
+FROM oven/bun:${BUN_VERSION}-slim
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    PORT=8080
+
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY package.json tsconfig.json ./
 COPY src/ ./src/
 
 USER bun
