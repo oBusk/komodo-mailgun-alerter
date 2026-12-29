@@ -196,6 +196,7 @@ If the Mailgun alerter doesn't share a Docker network with Komodo Core, remove b
 bun install
 bun dev        # start with --watch
 bun test
+bun lint
 bun run typecheck
 bun preview    # email template preview at http://localhost:3001
 ```
