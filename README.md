@@ -152,10 +152,9 @@ enabled = true # default: false
 [alerter.config.endpoint]
 type = "Custom"
 [alerter.config.endpoint.params]
+# If a recipient has quotes, put ''' around the url instead of "
 url = "http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=recipient@example.com"
 ```
-
-If a recipient has quotes, write the `url` between `'''` instead of `"`.
 
 ## Environment Variables
 
