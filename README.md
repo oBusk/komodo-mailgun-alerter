@@ -207,6 +207,7 @@ bun dev        # start with --watch
 bun test
 bun lint
 bun run typecheck
+bun run xss-scan  # finds unescaped text in the email template
 bun preview    # email template preview at http://localhost:3001
 ```
 

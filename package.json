@@ -27,6 +27,7 @@
     "start": "bun src/index.ts",
     "test": "bun test --pass-with-no-tests",
     "typecheck": "tsc --noEmit",
+    "xss-scan": "xss-scan",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "lefthook install"
