@@ -35,7 +35,7 @@ Follow the two steps below, or use a [Resource Sync](#alternative-resource-sync)
        networks:
          - komodo
 
-   # Compose puts as files in /run/secrets, values taken from the Stack's `environment`
+   # Compose takes the values from the Stack's Environment and puts them in the container as files in /run/secrets
    secrets:
      mailgun_api_key:
        environment: MAILGUN_API_KEY
@@ -48,7 +48,7 @@ Follow the two steps below, or use a [Resource Sync](#alternative-resource-sync)
        external: true
    ```
 
-4. Change the values under `environment:` to your own. `KOMODO_URL` is optional.
+4. Change the values under the service's `environment:` to your own. See [Environment Variables](#environment-variables).
 
 5. Replace `<komodo-network>` with the name of Komodo Core's Docker network, which you can find with `docker network ls`. Only containers on that network can reach the Mailgun alerter. If it runs on a different machine than Komodo Core, see [Different machines](#different-machines).
 
@@ -120,8 +120,7 @@ services:
     networks:
       - komodo
 
-# Compose reads these from the Stack's Environment. The container gets them as
-# files in /run/secrets, not as environment variables.
+# Compose takes the values from the Stack's Environment and puts them in the container as files in /run/secrets
 secrets:
   mailgun_api_key:
     environment: MAILGUN_API_KEY
@@ -162,7 +161,7 @@ url = "http://komodo:[[MAILGUN_ALERTER_SECRET]]@komodo-mailgun-alerter:8080/?to=
 
 `MAILGUN_API_KEY` and `MAILGUN_ALERTER_SECRET` can instead be read from a file, such as a Compose secret: set `MAILGUN_API_KEY_FILE` or `MAILGUN_ALERTER_SECRET_FILE` to its absolute path. Don't set both versions.
 
-If a setting is missing or invalid, or a Komodo variable such as `[[MAILGUN_API_KEY]]` wasn't filled in, the Mailgun alerter doesn't start. The container's log says which one.
+If a required setting is missing or invalid, or a Komodo variable such as `[[MAILGUN_API_KEY]]` wasn't filled in, the Mailgun alerter doesn't start. The container's log says which one.
 
 ## Image
 
