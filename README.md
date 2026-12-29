@@ -207,7 +207,7 @@ bun dev        # start with --watch
 bun test
 bun lint
 bun run typecheck
-bun run xss-scan  # finds unescaped text in the email template
+bun run xss-scan  # finds unescaped text in the email template, needs Node.js 22 or later
 bun preview    # email template preview at http://localhost:3001
 ```
 
