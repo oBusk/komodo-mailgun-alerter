@@ -26,7 +26,6 @@
     "preview": "bun --preload ./dev/preload.ts --watch dev/preview.ts",
     "start": "bun src/index.ts",
     "test": "bun test --pass-with-no-tests",
-    "lint": "bun lint",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
