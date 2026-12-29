@@ -16,7 +16,7 @@ type Env = Record<string, string | undefined>;
  */
 export function readSettings(env: Env): Settings {
   return {
-    mailgunApiKey: readRequired(env, "MAILGUN_API_KEY"),
+    mailgunApiKey: readApiKey(env, "MAILGUN_API_KEY"),
     mailgunDomain: readRequired(env, "MAILGUN_DOMAIN"),
     mailgunFrom: readRequired(env, "MAILGUN_FROM"),
     alerterSecret: readRequired(
@@ -24,7 +24,7 @@ export function readSettings(env: Env): Settings {
       "MAILGUN_ALERTER_SECRET",
       "Generate a value with: openssl rand -hex 32",
     ),
-    mailgunUrl: readUrl(env, "MAILGUN_URL"),
+    mailgunUrl: readApiUrl(env, "MAILGUN_URL"),
     komodoUrl: readUrl(env, "KOMODO_URL"),
     port: readPort(env, "PORT"),
   };
@@ -37,6 +37,29 @@ function readRequired(env: Env, name: string, hint?: string): string {
     throw new Error(hint ? `${message}. ${hint}` : message);
   }
   return value;
+}
+
+function readApiKey(env: Env, name: string): string {
+  const value = readRequired(env, name);
+  // Only visible ASCII, as others can't be sent or are a mistake when pasting
+  if (!/^[!-~]+$/.test(value)) {
+    throw new Error(
+      `${name} has a character that can't be in a key, maybe an invisible one.`,
+    );
+  }
+  return value;
+}
+
+/**
+ * A URL to add an API path to, which wouldn't be a path after a query or
+ * fragment. A web page's URL, such as one that redirects, can need them.
+ */
+function readApiUrl(env: Env, name: string): string | undefined {
+  const url = readUrl(env, name);
+  if (url && /[?#]/.test(url)) {
+    throw new Error(`${name} can't have a ? or #, as a path is added to it.`);
+  }
+  return url;
 }
 
 function readUrl(env: Env, name: string): string | undefined {

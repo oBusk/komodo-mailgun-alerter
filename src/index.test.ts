@@ -192,24 +192,6 @@ describe("when the email can't be sent", () => {
     expect(await response.text()).toContain("Incorrect Mailgun URL");
   });
 
-  test("answers 422 when the API key can't be sent in a header", async () => {
-    const host = await start({
-      MAILGUN_ALERTER_SECRET: SECRET,
-      // Ends with a zero-width space, which is easy to paste by mistake
-      MAILGUN_API_KEY: "key-secret\u200b",
-    });
-
-    const response = await post(
-      `http://komodo:${SECRET}@${host}/?to=a@example.com`,
-    );
-
-    expect(response.status).toBe(422);
-    const { error } = (await response.json()) as { error: string };
-    expect(error).toContain("MAILGUN_API_KEY");
-    expect(error).not.toContain("key-secret");
-    expect(mailgunRequests).toEqual([]);
-  });
-
   test("answers 502 when Mailgun is unreachable", async () => {
     const host = await start({ MAILGUN_ALERTER_SECRET: SECRET });
     await mailgun.stop(true);
@@ -244,6 +226,8 @@ test.each([
   ["the secret is missing", "MAILGUN_ALERTER_SECRET", ""],
   ["the port is invalid", "PORT", "80a"],
   ["the Mailgun URL has no scheme", "MAILGUN_URL", "api.eu.mailgun.net"],
+  // Ends with a zero-width space, which is easy to paste by mistake
+  ["the API key is invalid", "MAILGUN_API_KEY", "key-secret\u200b"],
   [
     "a Komodo variable is unresolved",
     "MAILGUN_API_KEY",

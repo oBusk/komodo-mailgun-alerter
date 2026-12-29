@@ -101,6 +101,37 @@ describe.each([
   });
 });
 
+test.each([
+  "https://api.mailgun.net/?a=1",
+  "https://api.mailgun.net/#",
+  "https://api.mailgun.net?",
+])("refuses the Mailgun URL %j", (value) => {
+  expect(errorFor({ MAILGUN_URL: value })).toBe(
+    "MAILGUN_URL can't have a ? or #, as a path is added to it.",
+  );
+});
+
+test.each([
+  "https://sso.example.com/?redirect=https://komodo.example.com",
+  "https://portal.example.com/#/komodo",
+])("accepts the Komodo URL %j", (value) => {
+  expect(readSettings({ ...required, KOMODO_URL: value }).komodoUrl).toBe(
+    value,
+  );
+});
+
+test.each([
+  ["a zero-width space", "key-123\u200b"],
+  ["a non-breaking space", "key-123\u00a0"],
+  ["a space", "key-123 "],
+  ["a line break", "key-\n123"],
+  ["a letter outside ASCII", "key-åäö"],
+])("refuses an API key with %s", (_, value) => {
+  expect(errorFor({ MAILGUN_API_KEY: value })).toBe(
+    "MAILGUN_API_KEY has a character that can't be in a key, maybe an invisible one.",
+  );
+});
+
 describe.each([...Object.keys(required), "MAILGUN_URL", "KOMODO_URL", "PORT"])(
   "an unresolved Komodo variable in %s",
   (name) => {

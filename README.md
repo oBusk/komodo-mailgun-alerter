@@ -16,7 +16,7 @@ Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have b
 | `KOMODO_URL`             | No       | Komodo dashboard URL. Adds a link in alert emails (e.g. `https://komodo.example.com`)                                          |
 | `PORT`                   | No       | HTTP port (default: `8080`)                                                                                                    |
 
-The Mailgun alerter doesn't start if a required variable is missing, if a URL or the port is invalid, or if any value has a Komodo variable that wasn't filled in, such as `[[MAILGUN_API_KEY]]`. The container's log says which one.
+The Mailgun alerter doesn't start if a required variable is missing, if the API key, a URL or the port is invalid, or if any value has a Komodo variable that wasn't filled in, such as `[[MAILGUN_API_KEY]]`. The container's log says which one.
 
 ## Setup
 
