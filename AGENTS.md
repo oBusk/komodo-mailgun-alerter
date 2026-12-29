@@ -120,4 +120,4 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 ### Releases
 
-When the user asks for a release, follow `.claude/skills/release/SKILL.md`. They can also start it with `/release <version>`.
+When the user asks for a release, follow `.claude/skills/release/SKILL.md`.

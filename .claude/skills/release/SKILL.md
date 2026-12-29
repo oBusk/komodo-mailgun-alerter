@@ -9,7 +9,9 @@ disable-model-invocation: true
 
 The version to release: $ARGUMENTS
 
-A version with a suffix, such as `0.5.0-rc.1`, is a **test version**. Any other is a **final version**. If no version is filled in above, take it from the user's request. If it isn't there either, suggest one after step 1 and ask.
+A version with a suffix, such as `0.5.0-rc.1`, is a **test version**. Any other is a **final version**. A test version skips steps 2 and 3, as it can be published before the version changes (`dev/check-release-tag.ts`).
+
+If no version is filled in above, take it from the user's request. If it isn't there either, do step 1 from the latest final version, then suggest one and ask.
 
 Use `gh api` for GitHub, as it works both in cloud sessions and on the user's machine.
 
@@ -25,13 +27,11 @@ Read every pull request's whole description and every direct commit's diff, and 
 - What users have to do or check when they upgrade. It's often only under "Merge Danger" or in a table, not marked as breaking.
 - What has to be checked before the release, or is only proven by one.
 
-The README promises that only a new minor version breaks something. If a patch version would, stop and ask.
+The README promises that only a new minor version breaks something. If this version would, and the previous version has the same minor version, stop and ask.
 
-Done when each commit is on your list with its pull request or as a direct commit, and all of them are read.
+Done when each commit is on your list, with its pull request or as a direct commit, and with all three kinds of notes or "none".
 
 ## 2. Check the README
-
-Skip steps 2 and 3 for a test version, which can be published before the version changes (`dev/check-release-tag.ts`).
 
 Search the README for version numbers: image tags, and text such as "from 0.4". Each one should be right for someone who installs the new version.
 
@@ -45,9 +45,11 @@ Done when it's merged.
 
 ## 4. Write the notes
 
-Pick the **release commit**: the latest commit on `main` now, by its full SHA. Use this one from here on, also if `main` moves. If it has commits that aren't on your list from step 1, do the steps so far for those too.
+Pick the **release commit**: the latest commit on `main` now, by its full SHA. If it has commits that aren't on your list from step 1, do the steps so far for those too.
 
-Write the notes in a file, in the style of `v0.4.0`. A test version also starts by saying what it is, as `v0.4.0-rc.1` does, but with the image linked as in `v0.4.0`.
+Keep this commit even if `main` moves. Only if a pull request is merged for this release after this, such as a fix for failing CI, start step 4 again with a new release commit.
+
+Write the notes in a file, in the style of `v0.4.0`. A test version also starts by saying what it is, as `v0.4.0-rc.1` does, but links the image as `v0.4.0` does, with only its exact tag.
 
 ```sh
 gh api repos/{owner}/{repo}/releases/tags/v0.4.0 --jq .body
