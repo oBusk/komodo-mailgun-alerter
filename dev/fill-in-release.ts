@@ -102,7 +102,10 @@ export async function fillInRelease({
   return `Filled in the release for ${tag}`;
 }
 
-/** Leaves out mistyped tags, which can't be removed from the repository. */
+/**
+ * Leaves out mistyped tags, such as `v0.4.0.1`. They can't be removed, and Bun
+ * can't order them.
+ */
 const VERSION_TAG = /^v\d+\.\d+\.\d+(-[\dA-Za-z.-]+)?$/;
 
 /** Test versions only count as the previous version of another test version. */
