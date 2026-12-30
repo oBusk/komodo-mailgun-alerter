@@ -5,7 +5,7 @@
 
 Emails alerts from [Komodo](https://komo.do/) via [Mailgun](https://www.mailgun.com/). An Alerter in Komodo sends its alerts to this service, the Mailgun alerter.
 
-Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have breaking changes. Use a tag like `:0.4` rather than `:latest`, and read the [release notes](https://github.com/oBusk/komodo-mailgun-alerter/releases) before you change it.
+Versions 0.x are experimental: any minor version, such as 0.4 to 0.5, can have breaking changes. Use a tag like `:0.5` rather than `:latest`, and read the [release notes](https://github.com/oBusk/komodo-mailgun-alerter/releases) before you change it.
 
 ## Setup
 
